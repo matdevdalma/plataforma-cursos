@@ -9,10 +9,11 @@ import { useSessao } from '../sessao';
 import type { Aluno, Config } from '../tipos';
 import { useCarregar } from '../usar-carregar';
 import { AdminCurso } from './AdminCurso';
+import { Cupons, PainelGeral, Vendas } from './AdminVendas';
 
-/** Painel do criador: #/admin, #/admin/alunos, #/admin/aparencia, #/admin/curso/:id */
+/** Painel do criador: #/admin (visão geral), /vendas, /cupons, /cursos, /alunos, /aparencia, /curso/:id */
 export function Admin({ partes }: { partes: string[] }) {
-  const aba = partes[0] ?? 'cursos';
+  const aba = partes[0] ?? 'painel';
   if (aba === 'curso' && partes[1]) return <AdminCurso id={Number(partes[1])} />;
   const tab = (href: string, nome: string, ativa: boolean) => (
     <a href={href} role="tab" aria-selected={ativa} className={ativa ? 'ativo' : ''}>
@@ -23,10 +24,16 @@ export function Admin({ partes }: { partes: string[] }) {
     <main className="pagina">
       <h1 className="revelar">Painel do criador</h1>
       <nav className="abas abas-links" role="tablist">
-        {tab('#/admin', 'Cursos', aba === 'cursos')}
+        {tab('#/admin', 'Visão geral', aba === 'painel')}
+        {tab('#/admin/vendas', 'Vendas', aba === 'vendas')}
+        {tab('#/admin/cupons', 'Cupons', aba === 'cupons')}
+        {tab('#/admin/cursos', 'Cursos', aba === 'cursos')}
         {tab('#/admin/alunos', 'Alunos', aba === 'alunos')}
         {tab('#/admin/aparencia', 'Aparência', aba === 'aparencia')}
       </nav>
+      {aba === 'painel' && <PainelGeral />}
+      {aba === 'vendas' && <Vendas />}
+      {aba === 'cupons' && <Cupons />}
       {aba === 'cursos' && <ListaCursos />}
       {aba === 'alunos' && <Alunos />}
       {aba === 'aparencia' && <Aparencia />}
@@ -224,6 +231,14 @@ function Aparencia() {
           <span className="botao botao-cheio">Prévia do botão</span>
         </div>
       </div>
+      <Campo
+        rotulo="Garantia (dias para pedir reembolso; a lei exige no mínimo 7)"
+        type="number"
+        min={7}
+        max={60}
+        value={c.garantia_dias}
+        onChange={(e) => mudar('garantia_dias', Number(e.target.value))}
+      />
       <label className="interruptor">
         <input type="checkbox" checked={c.cadastro_aberto} onChange={(e) => mudar('cadastro_aberto', e.target.checked)} />
         <span>Qualquer pessoa pode criar conta (vê as aulas grátis). Desligado: só quem comprou.</span>

@@ -17,7 +17,6 @@ export function Curso({ slug }: { slug: string }) {
 }
 
 function CursoConteudo({ curso, recarregar }: { curso: TCurso; recarregar: () => void }) {
-  const { config } = useSessao();
   const aulas = curso.modulos.flatMap((m) => m.aulas);
   const feitas = aulas.filter((a) => a.concluida).length;
   const total = aulas.reduce((s, a) => s + a.duracao_seg, 0);
@@ -59,12 +58,16 @@ function CursoConteudo({ curso, recarregar }: { curso: TCurso; recarregar: () =>
                 </a>
               )}
               <Anel valor={aulas.length ? feitas / aulas.length : 0} />
+              {feitas === aulas.length && aulas.length > 0 && (
+                <a className="botao botao-certificado" href={`/api/cursos/${curso.slug}/certificado`} download>
+                  📜 Baixar certificado
+                </a>
+              )}
             </div>
           ) : (
             <div className="curso-acoes">
               <strong className="preco preco-grande">{reais(curso.preco_centavos)}</strong>
-              {/* Fase 4: checkout do Mercado Pago. Por enquanto, contato pelo Instagram. */}
-              <a className="botao botao-cheio" href={`https://instagram.com/${config?.instagram ?? ''}`} target="_blank" rel="noreferrer">
+              <a className="botao botao-cheio" href={`#/comprar/${curso.slug}`}>
                 Quero este curso
               </a>
             </div>
@@ -84,13 +87,19 @@ function CursoConteudo({ curso, recarregar }: { curso: TCurso; recarregar: () =>
                 <span className="modulo-num">{String(i + 1).padStart(2, '0')}</span>
                 <span className="modulo-titulo">{m.titulo}</span>
                 <span className="modulo-conta">
-                  {feitasM}/{m.aulas.length}
+                  {m.libera_em ? '🔒' : `${feitasM}/${m.aulas.length}`}
                 </span>
                 <span className="seta" aria-hidden="true" />
               </button>
               <ol className="modulo-aulas">
+                {m.libera_em && (
+                  <li className="modulo-aviso">
+                    🔒 Este módulo libera em {new Date(m.libera_em).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })}. Aproveite para
+                    praticar o que já viu!
+                  </li>
+                )}
                 {m.aulas.map((a) => {
-                  const liberada = curso.tem_acesso || a.previa;
+                  const liberada = (curso.tem_acesso && !m.libera_em) || a.previa;
                   return (
                     <li key={a.id}>
                       <a
@@ -106,6 +115,15 @@ function CursoConteudo({ curso, recarregar }: { curso: TCurso; recarregar: () =>
                     </li>
                   );
                 })}
+                {curso.tem_acesso && m.perguntas > 0 && !m.libera_em && (
+                  <li className="modulo-quiz">
+                    <a href={`#/quiz/${m.id}`} className={m.quiz_ok ? 'feita' : ''}>
+                      <span className="marcador" aria-hidden="true" />
+                      <span className="aula-titulo">🧠 Quiz do módulo ({m.perguntas} perguntas)</span>
+                      <span className="etiqueta">{m.quiz_ok ? 'Aprovado' : '+30 pontos'}</span>
+                    </a>
+                  </li>
+                )}
               </ol>
             </div>
           );

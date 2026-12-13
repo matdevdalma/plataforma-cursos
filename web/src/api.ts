@@ -1,6 +1,8 @@
 import type {
   Aluno, Anotacao, Aula, AvaliacaoAula, AvaliacaoCurso, Categoria, ComentarioRaiz, Config, Denuncia, Perfil, Periodo, Post,
   PostCompleto, Ranking, Reproducao, Curso, CursoAdmin, CursoArvore, CursoResumo, Material, ModuloAdmin, AulaAdmin, Sessao, Usuario,
+  CertificadoPublico, Cupom, MeuPedido, PagamentoSimulado, PaginaVenda, PainelCriador, PedidoPublico, PerguntaAdmin, Preco, Quiz,
+  RelatorioVendas, ResultadoQuiz,
 } from './tipos';
 
 /**
@@ -120,8 +122,35 @@ export const api = {
   encerrarReproducao: (token: string) =>
     void fetch(`/api/reproducoes/${token}/encerrar`, { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {}),
 
+  // venda (abertas, sem login)
+  venda: (slug: string) => pedir<PaginaVenda>('GET', `/vendas/${slug}`),
+  validarCupom: (curso: string, cupom: string) => pedir<Preco>('POST', '/cupons/validar', { curso, cupom }),
+  checkout: (d: { curso: string; nome?: string; email?: string; cupom?: string; aceite: true }) =>
+    pedir<{ codigo: string; url: string }>('POST', '/checkout', d),
+  pedido: (codigo: string) => pedir<PedidoPublico>('GET', `/pedidos/${codigo}`),
+  pagamentoSimulado: (codigo: string) => pedir<PagamentoSimulado>('GET', `/pagamentos/simulado/${codigo}`),
+  pagarSimulado: (codigo: string, resultado: 'pix' | 'cartao' | 'recusado') =>
+    pedir<{ resultado: string }>('POST', `/pagamentos/simulado/${codigo}`, { resultado }),
+  certificado: (codigo: string) => pedir<CertificadoPublico>('GET', `/certificados/${encodeURIComponent(codigo)}`),
+
+  // compras, quiz e LGPD (logado)
+  meusPedidos: () => pedir<MeuPedido[]>('GET', '/meus-pedidos'),
+  pedirReembolso: (codigo: string, motivo: string) => pedir<void>('POST', `/meus-pedidos/${codigo}/reembolso`, { motivo }),
+  quiz: (moduloId: number) => pedir<Quiz>('GET', `/modulos/${moduloId}/quiz`),
+  responderQuiz: (moduloId: number, respostas: number[]) => pedir<ResultadoQuiz>('POST', `/modulos/${moduloId}/quiz`, { respostas }),
+  excluirConta: (senha: string) => pedir<void>('POST', '/conta/excluir', { senha }),
+
   // criador
   admin: {
+    painel: (curso?: number) => pedir<PainelCriador>('GET', `/admin/painel${curso ? `?curso=${curso}` : ''}`),
+    vendas: (dias: number) => pedir<RelatorioVendas>('GET', `/admin/vendas?dias=${dias}`),
+    reembolsar: (codigo: string, motivo: string) => pedir<void>('POST', `/admin/pedidos/${codigo}/reembolso`, { motivo }),
+    cupons: () => pedir<Cupom[]>('GET', '/admin/cupons'),
+    criarCupom: (c: Pick<Cupom, 'codigo' | 'tipo' | 'valor' | 'curso_id' | 'valido_ate' | 'max_usos'>) => pedir<Cupom>('POST', '/admin/cupons', c),
+    ativarCupom: (id: number, ativo: boolean) => pedir<Cupom>('PATCH', `/admin/cupons/${id}`, { ativo }),
+    quiz: (moduloId: number) => pedir<PerguntaAdmin[]>('GET', `/admin/modulos/${moduloId}/quiz`),
+    salvarQuiz: (moduloId: number, perguntas: PerguntaAdmin[]) =>
+      pedir<{ perguntas: number }>('PUT', `/admin/modulos/${moduloId}/quiz`, { perguntas }),
     salvarConfig: (c: Partial<Config>) => pedir<Config>('PATCH', '/admin/config', c),
     cursos: () => pedir<CursoAdmin[]>('GET', '/admin/cursos'),
     curso: (id: number) => pedir<CursoArvore>('GET', `/admin/cursos/${id}`),
@@ -130,7 +159,7 @@ export const api = {
     apagarCurso: (id: number) => pedir<void>('DELETE', `/admin/cursos/${id}`),
     ordem: (id: number, modulos: { id: number; aulas: number[] }[]) => pedir<void>('PUT', `/admin/cursos/${id}/ordem`, { modulos }),
     criarModulo: (cursoId: number, titulo: string) => pedir<ModuloAdmin>('POST', `/admin/cursos/${cursoId}/modulos`, { titulo }),
-    salvarModulo: (id: number, titulo: string) => pedir<ModuloAdmin>('PATCH', `/admin/modulos/${id}`, { titulo }),
+    salvarModulo: (id: number, m: Partial<Pick<ModuloAdmin, 'titulo' | 'liberar_apos_dias'>>) => pedir<ModuloAdmin>('PATCH', `/admin/modulos/${id}`, m),
     apagarModulo: (id: number) => pedir<void>('DELETE', `/admin/modulos/${id}`),
     criarAula: (moduloId: number, a: Partial<AulaAdmin>) => pedir<AulaAdmin>('POST', `/admin/modulos/${moduloId}/aulas`, a),
     salvarAula: (id: number, a: Partial<AulaAdmin>) => pedir<AulaAdmin>('PATCH', `/admin/aulas/${id}`, a),

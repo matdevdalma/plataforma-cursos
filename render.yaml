@@ -36,3 +36,14 @@ services:
         sync: false
       - key: CRIAR_DEMO       # vitrine: recria o curso de demonstração a cada início
         value: "1"
+      # Pagamento. Vitrine de demonstração: checkout SIMULADO (ninguém paga nada).
+      # Para vender de verdade: PAGAMENTO_MODO=mercadopago, apague PAGAMENTO_SIMULADO_EM_PRODUCAO
+      # e preencha MP_ACCESS_TOKEN e MP_WEBHOOK_SEGREDO (veja "Mercado Pago" no README).
+      - key: PAGAMENTO_MODO
+        value: simulado
+      - key: PAGAMENTO_SIMULADO_EM_PRODUCAO
+        value: "1"
+      - key: MP_ACCESS_TOKEN
+        sync: false
+      - key: MP_WEBHOOK_SEGREDO
+        sync: false

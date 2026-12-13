@@ -17,6 +17,13 @@ import { rotasComentarios } from './rotas/comentarios.js';
 import { rotasComunidade } from './rotas/comunidade.js';
 import { rotasEstudo } from './rotas/estudo.js';
 import { rotasRanking } from './rotas/ranking.js';
+import { rotasAdminVendas } from './rotas/admin-vendas.js';
+import { rotasCertificados } from './rotas/certificados.js';
+import { rotasPrivacidade } from './rotas/privacidade.js';
+import { rotasQuiz } from './rotas/quiz.js';
+import { rotasVendas } from './rotas/vendas.js';
+import type { Provedor } from './pagamento/provedor.js';
+import { pagamentoSimulado } from './pagamento/simulado.js';
 import { armazenamentoLocal, type Armazenamento } from './video/armazenamento.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +43,10 @@ export interface OpcoesApp {
   pastaSite?: string;
   /** Onde estão os vídeos. Padrão: pasta temporária (testes). */
   armazenamento?: Armazenamento;
+  /** Meio de pagamento. Padrão: simulado (sem credenciais). */
+  pagamento?: Provedor;
+  /** Assinatura secreta dos avisos (webhooks) do Mercado Pago. */
+  segredoAvisoMp?: string;
 }
 
 /**
@@ -48,11 +59,14 @@ export interface OpcoesApp {
  *   /api/...         config, vitrine de cursos, curso, aula, progresso
  *   /api/admin/...   painel do criador (só admin)
  *   comentários, comunidade, moderação, anotações, avaliações, ranking e perfil (fase 3)
+ *   vendas, checkout, aviso do Mercado Pago, certificado, quiz, LGPD (fase 4)
  */
 export function criarApp(banco: Banco, op: OpcoesApp = {}) {
   const app = express();
   const agora = op.agora ?? (() => new Date());
   const urlPublica = op.urlPublica ?? 'http://localhost:5173';
+  const correio = op.correio ?? correioLog;
+  const pagamento = op.pagamento ?? pagamentoSimulado(urlPublica);
   const armazenamento = op.armazenamento ?? armazenamentoLocal(join(tmpdir(), 'videos-teste'), randomBytes(32).toString('hex'));
 
   // Atrás de um proxy (Render) o IP do cliente vem no X-Forwarded-For. Sem isso o limite
@@ -97,13 +111,18 @@ export function criarApp(banco: Banco, op: OpcoesApp = {}) {
     rotasAuth(banco, {
       agora,
       cookieSeguro: op.cookieSeguro ?? false,
-      correio: op.correio ?? correioLog,
+      correio,
       checarVazada: op.checarVazada ?? nuncaVazada,
       urlPublica,
       limiteLoginIp: op.limiteLoginIp ?? 30,
     }),
   );
   api.use('/admin', exigirLogin, rotasAdmin(banco, { agora }));
+  api.use('/admin', exigirLogin, rotasAdminVendas(banco, { agora, provedor: pagamento, correio, urlPublica }));
+  api.use(rotasVendas(banco, { agora, correio, urlPublica, provedor: pagamento, segredoAviso: op.segredoAvisoMp ?? '' }));
+  api.use(rotasCertificados(banco, { agora, urlPublica }));
+  api.use(rotasQuiz(banco, { agora }));
+  api.use(rotasPrivacidade(banco, { agora, cookieSeguro: op.cookieSeguro ?? false }));
   api.use(rotasPlayer(banco, { agora, armazenamento }));
   api.use(rotasComentarios(banco, { agora }));
   api.use(rotasComunidade(banco, { agora, armazenamento }));

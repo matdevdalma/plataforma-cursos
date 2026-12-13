@@ -18,7 +18,12 @@ async function abrir(largura, altura, celular = false) {
   });
   const p = await ctx.newPage();
   // 401/403 são respostas esperadas (visitante sem login, aula bloqueada): não contam como erro.
-  p.on('console', (m) => m.type() === 'error' && !/40[13]/.test(m.text()) && erros.push(`[console] ${m.text()}`));
+  // 404 da verificação de certificado também (o teste confere um código que não existe).
+  p.on('console', (m) => {
+    if (m.type() !== 'error' || /40[13]/.test(m.text())) return;
+    if (/404/.test(m.text()) && m.location().url.includes('/api/certificados/')) return;
+    erros.push(`[console] ${m.text()}`);
+  });
   p.on('pageerror', (e) => erros.push(`[erro] ${e.message}`));
   return p;
 }
@@ -174,7 +179,7 @@ ok('comentar e curtir na aula');
 await p.getByRole('tab', { name: /anotações/ }).click();
 await p.getByLabel('Nova anotação').fill('Vinagre: 1 parte de açúcar para 3 de vinagre');
 await p.getByRole('button', { name: 'Salvar anotação' }).click();
-await p.locator('.lista-anotacoes').getByText('Vinagre: 1 parte').waitFor();
+await p.locator('.lista-anotacoes').getByText('Vinagre: 1 parte').first().waitFor();
 ok('anotação com marca de tempo');
 
 await p.getByRole('link', { name: 'Comunidade' }).click();
@@ -221,12 +226,85 @@ await p.getByText('Aparelhos conectados').waitFor();
 await p.getByText('este aparelho').waitFor();
 await foto(p, '07-conta');
 ok('minha conta lista os aparelhos');
+
+// ---- Fase 4: quiz do módulo
+await p.goto(`${URL}/#/curso/sushi-em-casa`);
+await p.getByRole('button', { name: /Fundamentos/ }).click();
+await p.getByRole('link', { name: /Quiz do módulo/ }).click();
+await p.getByRole('heading', { name: /Quiz: Fundamentos/ }).waitFor();
+await p.getByText('Para tirar o amido solto da superfície').click();
+await p.getByText('Vinagre de arroz, açúcar e sal').click();
+await p.getByText('Japonês de grão curto').click();
+await p.getByRole('button', { name: 'Ver resultado' }).click();
+await p.getByText('Aprovado! Módulo dominado.').waitFor();
+await foto(p, '21-quiz', true);
+ok('quiz: responde, corrige e aprova');
+
+// ---- Fase 4: compra logada (checkout simulado, cartão)
+await p.goto(`${URL}/#/comprar/temakeria-em-casa`);
+await p.getByRole('heading', { name: 'Temakeria em Casa' }).waitFor();
+if (await p.getByText('Você já tem este curso').count()) {
+  ok('compra logada: já comprado numa rodada anterior');
+} else {
+  await p.getByText('Comprando como').waitFor();
+  await p.getByLabel(/Li e aceito/).check();
+  await p.getByRole('button', { name: /Pagar R\$/ }).click();
+  await p.getByText('Modo de teste.').waitFor();
+  await p.getByRole('button', { name: /Cartão de crédito \(aprovado\)/ }).click();
+  await p.getByRole('heading', { name: 'Pagamento aprovado!' }).waitFor();
+  await p.getByRole('link', { name: 'Ir para o curso' }).click();
+  await p.getByRole('heading', { name: 'Temakeria em Casa' }).waitFor();
+  ok('compra logada: cartão aprovado e curso liberado');
+}
+await p.goto(`${URL}/#/conta`);
+await p.getByRole('heading', { name: 'Minhas compras' }).waitFor();
+await p.getByRole('heading', { name: 'Privacidade e dados' }).waitFor();
+await foto(p, '22-minhas-compras', true);
+ok('minha conta: compras com garantia e LGPD');
 await sair(p);
+
+// ---- Fase 4: visitante compra com cupom (cria a conta pela compra)
+const v = await abrir(1440, 900);
+await v.goto(`${URL}/#/comprar/sushi-em-casa/SUSHI10`);
+await v.getByRole('heading', { name: /Sushi em Casa/, level: 1 }).waitFor();
+await foto(v, '23-pagina-vendas', true);
+await v.getByText(/Cupom SUSHI10 aplicado/).waitFor();
+const comprador = `comprador${Date.now()}@exemplo.com.br`;
+await v.getByLabel('Seu nome').fill('Bruno Teste');
+await v.getByLabel(/Seu e-mail/).fill(comprador);
+await v.getByLabel(/Li e aceito/).check();
+await v.getByRole('button', { name: /Pagar R\$\s?177,30/ }).click();
+await v.getByText('Modo de teste.').waitFor();
+await foto(v, '24-pagamento-simulado');
+await v.getByRole('button', { name: /Pix \(aprovado\)/ }).click();
+await v.getByRole('heading', { name: 'Pagamento aprovado!' }).waitFor();
+await v.getByText('Criamos sua conta').waitFor();
+await foto(v, '25-obrigado');
+ok('visitante: cupom, Pix simulado, conta criada');
+
+await v.goto(`${URL}/#/certificado/AAAA-BBBB-CC`);
+await v.getByText('Nenhum certificado com este código.').waitFor();
+await v.goto(`${URL}/#/privacidade`);
+await v.getByRole('heading', { name: 'Política de privacidade' }).waitFor();
+ok('verificação de certificado e política de privacidade abertas');
+await v.context().close();
 
 // Criador: editor de curso e liberar acesso.
 await entrar(p, 'chef@demo.local', 'Hashi-Nori-Wasabi-27');
 await p.getByRole('link', { name: 'Painel do criador' }).click();
 await p.getByRole('heading', { name: 'Painel do criador' }).waitFor();
+await p.getByText('Receita (30 dias)').waitFor();
+await p.getByRole('heading', { name: 'Retenção por aula' }).waitFor();
+await foto(p, '26-painel-visao-geral', true);
+await p.getByRole('tab', { name: 'Vendas' }).click();
+await p.getByRole('heading', { name: 'Receita por dia' }).waitFor();
+await p.locator('.tabela').getByText('Bruno Teste').first().waitFor();
+await foto(p, '27-painel-vendas', true);
+await p.getByRole('tab', { name: 'Cupons' }).click();
+await p.locator('.tabela').getByText('SUSHI10').waitFor();
+await foto(p, '28-cupons');
+ok('criador: visão geral, vendas (com a compra do visitante) e cupons');
+await p.getByRole('tab', { name: 'Cursos' }).click();
 await p.locator('.lista-admin').getByRole('link', { name: /Sushi em Casa/ }).click();
 await p.getByRole('heading', { name: 'Módulos e aulas' }).waitFor();
 const novaAula = `Shari para 20 pessoas ${Date.now() % 10000}`;
@@ -280,6 +358,9 @@ await foto(c, '14-celular-aula');
 await c.goto(`${URL}/#/ranking`);
 await c.locator('.podio .degrau').first().waitFor();
 await foto(c, '20-celular-ranking', true);
+await c.goto(`${URL}/#/comprar/sushi-em-casa`);
+await c.getByRole('heading', { name: /Sushi em Casa/, level: 1 }).waitFor();
+await foto(c, '29-celular-vendas', true);
 // nada pode vazar para os lados no celular
 const larguraExtra = await c.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 if (larguraExtra > 1) erros.push(`[layout] página ${larguraExtra}px mais larga que a tela no celular`);

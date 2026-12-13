@@ -76,6 +76,11 @@ export async function cadastrarDemo(banco: Banco, agora = new Date()) {
     }
 
     // Recria o curso do zero (apaga em cascata módulos, aulas, progresso e matrículas dele).
+    // Pedidos não apagam em cascata (registro fiscal): os da demonstração saem antes.
+    await tx.query(
+      'DELETE FROM pedidos WHERE curso_id IN (SELECT id FROM cursos WHERE slug = ANY($1))',
+      [[CURSO.slug, 'temakeria-em-casa']],
+    );
     await tx.query('DELETE FROM cursos WHERE slug = ANY($1)', [[CURSO.slug, 'temakeria-em-casa']]);
     const { rows: c } = await tx.query<{ id: number }>(
       `INSERT INTO cursos (slug, titulo, subtitulo, descricao, preco_centavos, publicado)
@@ -125,7 +130,54 @@ export async function cadastrarDemo(banco: Banco, agora = new Date()) {
     }
 
     await cadastrarComunidade(tx, agora, cursoId, aulaIds, ids.admin!, ids.aluno!, modulos);
+    await cadastrarVendas(tx, agora, cursoId, modulos);
   });
+}
+
+/**
+ * Fase 4: quiz do primeiro módulo, um cupom e as vendas da turma fictícia
+ * (o painel do criador abre com gráfico em vez de zeros).
+ */
+async function cadastrarVendas(tx: Banco, agora: Date, cursoId: number, modulos: { id: number }[]) {
+  const quiz = [
+    ['Por que lavar o arroz antes de cozinhar?', ['Para tirar o amido solto da superfície', 'Para deixar o arroz mais salgado', 'Não precisa lavar'], 0,
+      'O amido solto deixa o arroz empapado. Lave até a água sair quase clara.'],
+    ['O que vai no tempero do shari?', ['Shoyu e gengibre', 'Vinagre de arroz, açúcar e sal', 'Saquê e missô'], 1,
+      'Vinagre de arroz, açúcar e sal, misturados ao arroz ainda morno.'],
+    ['Qual arroz dá o ponto certo de sushi?', ['Agulhinha', 'Parboilizado', 'Japonês de grão curto'], 2,
+      'O grão curto tem o amido certo para os grãos grudarem sem virar papa.'],
+  ] as const;
+  for (const [i, [enunciado, opcoes, correta, explicacao]] of quiz.entries()) {
+    await tx.query(
+      'INSERT INTO perguntas (modulo_id, enunciado, opcoes, correta, explicacao, ordem) VALUES ($1, $2, $3, $4, $5, $6)',
+      [modulos[0]!.id, enunciado, opcoes, correta, explicacao, i + 1],
+    );
+  }
+  await tx.query(
+    `INSERT INTO cupons (codigo, tipo, valor, criado_em) VALUES ('SUSHI10', 'percentual', 10, $1)
+     ON CONFLICT (codigo) DO UPDATE SET ativo = true, valido_ate = NULL, max_usos = NULL`,
+    [agora],
+  );
+
+  // Cada aluno da turma tem o pedido que gerou a matrícula.
+  const { rows } = await tx.query<{ id: number; usuario_id: number; nome: string; email: string; criada_em: Date }>(
+    `SELECT m.id, m.usuario_id, u.nome, u.email, m.criada_em FROM matriculas m JOIN usuarios u ON u.id = m.usuario_id
+      WHERE m.curso_id = $1 AND u.email LIKE '%@turma.demo.local' ORDER BY m.criada_em`,
+    [cursoId],
+  );
+  for (const [i, m] of rows.entries()) {
+    const comCupom = i % 3 === 1;
+    const desconto = comCupom ? 1970 : 0;
+    const { rows: p } = await tx.query<{ id: number }>(
+      `INSERT INTO pedidos (codigo, curso_id, usuario_id, nome, email, preco_centavos, desconto_centavos, total_centavos,
+                            status, provedor, pagamento_id, metodo, criado_em, aprovado_em)
+       VALUES ($1, $2, $3, $4, $5, 19700, $6, $7, 'aprovado', 'simulado', $8, $9, $10, $10) RETURNING id`,
+      [`demo${String(i).padStart(12, '0')}`, cursoId, m.usuario_id, m.nome, m.email, desconto, 19700 - desconto,
+        `demo-${i}`, i % 2 ? 'credit_card' : 'pix', m.criada_em],
+    );
+    await tx.query('UPDATE matriculas SET pedido_id = $1 WHERE id = $2', [p[0]!.id, m.id]);
+  }
+  if (rows.length) await tx.query(`UPDATE cupons SET usos = $1 WHERE codigo = 'SUSHI10'`, [Math.floor((rows.length + 1) / 3)]);
 }
 
 /**

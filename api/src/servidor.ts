@@ -7,6 +7,9 @@ import { migrar } from './migrar.js';
 import { checarVazadaHibp, nuncaVazada } from './seguranca/forca-senha.js';
 import { anexarVideoDemo } from './video/demo.js';
 import { armazenamentoDaConfig } from './video/escolher.js';
+import { mercadoPago } from './pagamento/mercadopago.js';
+import type { Provedor } from './pagamento/provedor.js';
+import { pagamentoSimulado } from './pagamento/simulado.js';
 
 const armazenamento = armazenamentoDaConfig();
 let banco: Banco;
@@ -41,7 +44,27 @@ if (config.emailModo === 'brevo') {
   console.warn('ATENÇÃO: EMAIL_MODO=log em produção. Os e-mails de "esqueci a senha" só aparecem no log.');
 }
 
+// Pagamento: Mercado Pago de verdade, ou o simulado (desenvolvimento, sem credenciais).
+let pagamento: Provedor;
+if (config.pagamentoModo === 'mercadopago') {
+  if (!config.mpAccessToken || !config.mpSegredoAviso) {
+    throw new Error('PAGAMENTO_MODO=mercadopago precisa de MP_ACCESS_TOKEN e MP_WEBHOOK_SEGREDO (veja o README).');
+  }
+  const { rows } = await banco.query<{ nome: string }>('SELECT nome FROM config');
+  pagamento = mercadoPago({ token: config.mpAccessToken, descricaoFatura: rows[0]?.nome });
+} else if (config.pagamentoModo === 'simulado') {
+  if (config.producao && !config.simuladoEmProducao) {
+    throw new Error('Pagamento simulado em produção liberaria cursos de graça. Configure PAGAMENTO_MODO=mercadopago.');
+  }
+  pagamento = pagamentoSimulado(config.urlPublica);
+  console.log('Pagamento SIMULADO: o checkout é de teste (nenhum dinheiro de verdade).');
+} else {
+  throw new Error(`PAGAMENTO_MODO desconhecido: ${config.pagamentoModo}`);
+}
+
 const app = criarApp(banco, {
+  pagamento,
+  segredoAvisoMp: config.mpSegredoAviso,
   cookieSeguro: config.producao,
   confiarProxy: config.confiarProxy,
   urlPublica: config.urlPublica,
