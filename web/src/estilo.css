@@ -1773,6 +1773,317 @@ a:hover .capa-enso {
   }
 }
 
+/* ---------------------------------------------------------------- Player */
+
+.player {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--raio);
+  overflow: hidden;
+  background: #000;
+  box-shadow: var(--sombra);
+  border: 1px solid var(--linha);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  outline: none;
+}
+
+.player:not(.com-controles) {
+  cursor: none;
+}
+
+.player-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #000;
+}
+
+/* Tela cheia de verdade (Fullscreen API) ou "falsa" no iPhone: a marca d'água vai junto. */
+.player:fullscreen,
+.player-cheio {
+  border-radius: 0;
+  border: 0;
+  aspect-ratio: auto;
+}
+
+.player-cheio:not(:fullscreen) {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.marca-dagua {
+  max-width: 70%;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  font: 600 clamp(0.62rem, 1.4vw, 0.85rem) / 1.3 var(--f-texto);
+  color: rgba(255, 255, 255, 0.42);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.marca-dagua.visivel {
+  opacity: 1;
+}
+
+.marca-trama {
+  background-repeat: repeat;
+}
+
+.player-aviso {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+.player-aviso-forte {
+  background: rgba(13, 11, 10, 0.86);
+  backdrop-filter: blur(6px);
+}
+
+.player-aviso p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 1.05rem;
+}
+
+.girando {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: var(--destaque);
+  animation: girar 0.9s linear infinite;
+}
+
+.player-grande {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  z-index: 4;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 0;
+  padding-left: 6px;
+  font-size: 1.8rem;
+  color: #fff;
+  background: color-mix(in oklab, var(--destaque) 88%, transparent);
+  box-shadow: 0 0 0 0 var(--destaque-suave);
+  cursor: pointer;
+  animation: pulsar-destaque 2.2s ease-in-out infinite;
+  transition: transform 0.2s;
+}
+
+.player-grande:hover {
+  transform: scale(1.08);
+}
+
+@keyframes pulsar-destaque {
+  50% {
+    box-shadow: 0 0 0 18px var(--destaque-suave);
+  }
+}
+
+.player-barra {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  padding: 2.5rem 0.9rem 0.6rem;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.82));
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+  pointer-events: none;
+}
+
+.com-controles .player-barra {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* Linha do tempo: o já carregado e o já assistido desenhados no fundo do range */
+.player-linha input {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.player-linha input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--destaque) var(--tempo), rgba(255, 255, 255, 0.35) var(--tempo) var(--carregado), rgba(255, 255, 255, 0.15) var(--carregado));
+  transition: height 0.15s;
+}
+
+.player-linha input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--destaque) var(--tempo), rgba(255, 255, 255, 0.35) var(--tempo) var(--carregado), rgba(255, 255, 255, 0.15) var(--carregado));
+}
+
+.player-linha input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px var(--destaque-suave);
+}
+
+.player-linha input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.player-linha:hover input::-webkit-slider-runnable-track {
+  height: 6px;
+}
+
+.player-botoes {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.player-botoes button {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.player-botoes button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.player-tempo {
+  margin-left: 0.4rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+
+.espaco {
+  flex: 1;
+}
+
+.player-volume {
+  display: flex;
+  align-items: center;
+}
+
+.player-volume input {
+  width: 0;
+  opacity: 0;
+  accent-color: var(--destaque);
+  transition:
+    width 0.25s,
+    opacity 0.25s;
+}
+
+.player-volume:hover input,
+.player-volume:focus-within input {
+  width: 80px;
+  opacity: 1;
+}
+
+.player-menu {
+  position: relative;
+}
+
+.player-menu ul {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 130px;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border-radius: 12px;
+  background: rgba(20, 15, 13, 0.95);
+  border: 1px solid var(--linha-forte);
+  backdrop-filter: blur(10px);
+  animation: subir 0.2s;
+}
+
+.player-menu ul button {
+  width: 100%;
+  text-align: left;
+  font-weight: 500;
+}
+
+.player-menu [aria-checked='true'] {
+  color: var(--destaque);
+}
+
+.proxima-faixa {
+  display: block;
+  margin-top: 0.8rem;
+  padding: 0.9rem 1.2rem;
+  border-radius: 12px;
+  text-align: right;
+  text-decoration: none;
+  font-weight: 700;
+  background: linear-gradient(90deg, transparent, var(--destaque-suave));
+  border: 1px solid var(--destaque-suave);
+  animation: subir 0.4s;
+}
+
+.etiqueta-apagada {
+  background: var(--linha);
+  color: var(--papel-3);
+}
+
+.comando {
+  display: block;
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--linha);
+  font: 0.82rem/1.4 ui-monospace, 'Cascadia Code', Consolas, monospace;
+  color: var(--papel);
+  overflow-x: auto;
+  white-space: nowrap;
+  user-select: all;
+}
+
 /* ------------------------------------------------------------- Celular */
 
 @media (max-width: 900px) {
@@ -1885,6 +2196,16 @@ a:hover .capa-enso {
 
   .aula-navegacao .botao {
     padding: 0.6rem 1rem;
+  }
+
+  /* celular: sem volume (usa o botão do aparelho) e botões de pular escondidos */
+  .player-volume input,
+  .player-botoes button[aria-label*='10 segundos'] {
+    display: none;
+  }
+
+  .player-botoes button {
+    min-width: 36px;
   }
 }
 

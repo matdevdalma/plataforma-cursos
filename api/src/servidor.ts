@@ -5,13 +5,17 @@ import { cadastrarDemo, DEMO } from './demo.js';
 import { correioBrevo, correioLog } from './email.js';
 import { migrar } from './migrar.js';
 import { checarVazadaHibp, nuncaVazada } from './seguranca/forca-senha.js';
+import { anexarVideoDemo } from './video/demo.js';
+import { armazenamentoDaConfig } from './video/escolher.js';
 
+const armazenamento = armazenamentoDaConfig();
 let banco: Banco;
 if (config.bancoUrl) {
   banco = bancoPostgres(config.bancoUrl);
   await migrar(banco);
   if (config.criarDemo) {
     await cadastrarDemo(banco);
+    if (config.armazenamento === 'local') await anexarVideoDemo(banco);
     console.log('Vitrine: dados de demonstração recriados.');
   }
 } else {
@@ -22,6 +26,8 @@ if (config.bancoUrl) {
   banco = await bancoMemoria();
   await migrar(banco, () => {});
   await cadastrarDemo(banco);
+  if (await anexarVideoDemo(banco)) console.log('Vídeo de demonstração ligado às 3 primeiras aulas.');
+  else console.log('Sem vídeo de demonstração. Para gerar: npm run video:demo -w api');
   console.log(`Demo → criador: ${DEMO.admin.email} / ${DEMO.admin.senha}`);
   console.log(`Demo → aluna:   ${DEMO.aluno.email} / ${DEMO.aluno.senha}`);
 }
@@ -41,6 +47,7 @@ const app = criarApp(banco, {
   urlPublica: config.urlPublica,
   correio,
   checarVazada: config.checarVazadas ? checarVazadaHibp : nuncaVazada,
+  armazenamento,
   limiteLoginIp: config.limiteLoginIp,
 });
 

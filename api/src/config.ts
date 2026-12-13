@@ -27,6 +27,21 @@ export const config = {
    * Em desenvolvimento é alto para os testes no navegador não se trancarem.
    */
   limiteLoginIp: Number(process.env.LIMITE_LOGIN_IP ?? (process.env.NODE_ENV === 'production' ? 30 : 1000)),
+  /**
+   * Onde ficam os vídeos: "local" (pasta api/videos, para desenvolvimento) ou "r2"
+   * (Cloudflare R2, produção). No R2, o bucket é PRIVADO e precisa de CORS liberando
+   * GET para a URL_PUBLICA (veja o README).
+   */
+  armazenamento: process.env.ARMAZENAMENTO ?? 'local',
+  pastaVideos: process.env.PASTA_VIDEOS ?? '',
+  /** Assina os links da pasta local. Em produção com "local": obrigatório. */
+  midiaSegredo: process.env.MIDIA_SEGREDO ?? '',
+  r2: {
+    conta: process.env.R2_CONTA ?? '',
+    bucket: process.env.R2_BUCKET ?? '',
+    chaveId: process.env.R2_CHAVE_ID ?? '',
+    segredo: process.env.R2_CHAVE_SEGREDO ?? '',
+  },
   /** 0 desliga a consulta de senhas vazadas (ex.: servidor sem internet). */
   checarVazadas: process.env.CHECAR_SENHAS_VAZADAS !== '0',
 };

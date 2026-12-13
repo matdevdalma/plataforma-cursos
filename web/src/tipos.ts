@@ -70,6 +70,14 @@ export interface Aula {
   anterior_id: number | null;
   proxima_id: number | null;
   progresso: { segundos: number; concluida: boolean };
+  video: { qualidades: string[]; duracao_seg: number } | null;
+}
+
+export interface Reproducao {
+  token: string;
+  master: string;
+  posicao: number;
+  marca: { nome: string; email: string; codigo: string };
 }
 
 export interface Sessao {
@@ -105,6 +113,7 @@ export interface AulaAdmin {
   previa: boolean;
   ordem: number;
   materiais: Material[];
+  video: { qualidades: string[]; publicado_em: string } | null;
 }
 
 export interface ModuloAdmin {
@@ -136,5 +145,6 @@ export interface Aluno {
   bloqueado_em: string | null;
   ultimo_acesso: string | null;
   ips_30d: number;
+  trocas_aparelho_30d: number;
   matriculas: MatriculaAdmin[];
 }

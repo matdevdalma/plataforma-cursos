@@ -23,5 +23,16 @@ services:
         value: "1"
       - key: EMAIL_MODO       # troque para brevo e preencha BREVO_CHAVE e EMAIL_REMETENTE
         value: log
+      # Vídeos no Cloudflare R2 (bucket privado). Veja "Vídeos" no README.
+      - key: ARMAZENAMENTO
+        value: r2
+      - key: R2_CONTA
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_CHAVE_ID
+        sync: false
+      - key: R2_CHAVE_SEGREDO
+        sync: false
       - key: CRIAR_DEMO       # vitrine: recria o curso de demonstração a cada início
         value: "1"

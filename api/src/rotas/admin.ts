@@ -99,7 +99,10 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
       [id],
     );
     const { rows: aulas } = await banco.query<{ id: number; modulo_id: number }>(
-      `SELECT a.* FROM aulas a JOIN modulos m ON m.id = a.modulo_id WHERE m.curso_id = $1 ORDER BY a.ordem, a.id`,
+      `SELECT a.*, CASE WHEN v.aula_id IS NULL THEN NULL
+                        ELSE json_build_object('qualidades', v.qualidades, 'publicado_em', v.publicado_em) END AS video
+         FROM aulas a JOIN modulos m ON m.id = a.modulo_id LEFT JOIN videos v ON v.aula_id = a.id
+        WHERE m.curso_id = $1 ORDER BY a.ordem, a.id`,
       [id],
     );
     const { rows: materiais } = await banco.query<{ aula_id: number }>(
@@ -225,6 +228,9 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
       `SELECT u.id, u.nome, u.email, u.papel, u.criado_em, u.bloqueado_em,
               (SELECT max(s.usada_em) FROM sessoes s WHERE s.usuario_id = u.id) AS ultimo_acesso,
               (SELECT count(DISTINCT s.ip)::int FROM sessoes s WHERE s.usuario_id = u.id AND s.criada_em > $2) AS ips_30d,
+              -- Muitas reproduções derrubadas por "outro aparelho" = conta sendo dividida.
+              (SELECT count(*)::int FROM reproducoes r WHERE r.usuario_id = u.id AND r.motivo = 'outro_aparelho'
+                  AND r.encerrada_em > $2) AS trocas_aparelho_30d,
               coalesce((SELECT json_agg(json_build_object(
                          'id', mt.id, 'curso_id', mt.curso_id, 'curso', c.titulo, 'origem', mt.origem,
                          'valida_ate', mt.valida_ate, 'revogada_em', mt.revogada_em) ORDER BY mt.id)

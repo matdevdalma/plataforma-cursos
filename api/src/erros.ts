@@ -30,7 +30,10 @@ export const tratarErro: ErrorRequestHandler = (err, _req, res, _next) => {
   }
   if (err instanceof ErroHttp) {
     // Alguns erros levam uma lista (ex.: o que falta numa senha fraca).
-    const extra = 'problemas' in err ? { problemas: err.problemas } : {};
+    const extra = {
+      ...('problemas' in err ? { problemas: err.problemas } : {}),
+      ...('motivo' in err ? { motivo: err.motivo } : {}),
+    };
     res.status(err.status).json({ erro: err.message, ...extra });
     return;
   }

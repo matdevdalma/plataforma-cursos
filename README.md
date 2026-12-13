@@ -15,8 +15,8 @@ Como isso vira produto (um deploy por criador, custos, o que cobrar): [docs/PROD
 | Fase | O quê | Estado |
 | ---- | ----- | ------ |
 | 1 | Contas com senha forte, sessões, cursos → módulos → aulas, progresso, painel do criador | ✅ |
-| 2 | Player protegido: HLS criptografado no Cloudflare R2, link que expira, marca d'água | próxima |
-| 3 | Comentários, avaliações, comunidade, pontos e ranking | — |
+| 2 | Player protegido: HLS criptografado no Cloudflare R2, link que expira, marca d'água | ✅ |
+| 3 | Comentários, avaliações, comunidade, pontos e ranking | próxima |
 | 4 | Venda pelo Mercado Pago (Pix e cartão), cupons, garantia de 7 dias, certificado | — |
 | 5 | Deploy e estudo | — |
 
@@ -55,11 +55,52 @@ Como isso vira produto (um deploy por criador, custos, o que cobrar): [docs/PROD
 - libera ou revoga acesso pelo e-mail e muda o nome e a cor da plataforma.
 
 **Testes**
-- 38 testes da API;
+- 53 testes da API, incluindo a conversão real com ffmpeg;
 - fumaça num PostgreSQL real em modo produção;
-- o site percorrido num navegador de verdade (PC e celular) a cada mudança, no CI.
+- o site percorrido num navegador de verdade (PC e celular) a cada mudança, no CI: vídeo
+  tocando, marca d'água, outro aparelho.
 
-> **Sobre "bloquear captura de tela"** (fase 2): nenhum site consegue impedir gravação de tela
+## Destaques da fase 2: player protegido
+
+![Player com marca d'água](docs/telas/player.png)
+
+**O vídeo nunca existe como arquivo para baixar.** Funciona em quatro partes:
+1. **Conversão.** O `ffmpeg` converte o MP4 em HLS: pedaços de 4 s em 360p, 720p e 1080p
+   (até a altura do original), cada pedaço **criptografado com AES-128**.
+2. **Chave e armazenamento.** A chave de 16 bytes vai **só para o banco**. Os arquivos ficam
+   num bucket **privado** (Cloudflare R2), então quem copiar o bucket leva pedaços que não abrem.
+3. **Uma reprodução por play.** Ao apertar play nasce uma **reprodução** com token próprio. A
+   playlist é reescrita para ela: cada pedaço vira um **link pré-assinado que expira em 2 h**
+   (SigV4 escrito à mão e testado contra o exemplo oficial da AWS), e a chave sai de uma rota
+   que exige **o cookie do mesmo aluno**. Copiar a URL para outro navegador não funciona.
+4. **Acesso conferido o tempo todo.** Se o reembolso revogar o acesso no meio da aula, o vídeo
+   para no próximo pedido.
+
+**Antifraude de conta**
+- **uma reprodução por vez** por conta: começar em outro aparelho derruba o primeiro, com o
+  aviso "Sua conta começou a assistir em outro aparelho" e o botão "Assistir aqui";
+- o painel conta as **trocas de aparelho** (sinal de conta dividida).
+
+**Conclusão de aula que não dá para burlar**
+- o player manda um sinal a cada 30 s;
+- o servidor só soma o avanço possível no tempo que passou (até 2x);
+- a aula conclui com **85% assistidos de verdade**. Pular para o fim não conta, e isso vai
+  importar para os pontos da fase 3.
+
+**Marca d'água dinâmica**
+- mostra nome, e-mail e o **código da reprodução** (que leva a quem, quando e de qual IP),
+  trocando de lugar a cada poucos segundos;
+- uma trama fraca repetida cobre a tela inteira;
+- se alguém apagar ou esconder a marca pelo DevTools, ela volta; na 3ª vez, o vídeo pausa;
+- a tela cheia é da caixa do player, então a marca vai junto.
+
+**Player próprio**
+- velocidade de 0,5x a 2x, qualidade automática ou manual, atalhos de teclado (espaço, J/L,
+  ←/→, F, M, < >) e "continuar de onde parou";
+- pausa ao trocar de aba, sem menu do botão direito e sem picture-in-picture;
+- usa o hls.js na versão light, carregada só na página da aula.
+
+> **Sobre "bloquear captura de tela"**: nenhum site consegue impedir gravação de tela
 > ou alguém filmar o monitor com o celular. Nem a Hotmart consegue isso sem DRM pago. O que a
 > plataforma faz é impedir o download direto e o compartilhamento de conta e, se o vídeo vazar,
 > **identificar quem vazou** pela marca d'água com os dados do aluno.
@@ -101,6 +142,33 @@ npm run admin:novo -w api -- --nome "Seu Nome" --email voce@exemplo.com   # cria
 
 Variáveis de ambiente: [api/.env.example](api/.env.example).
 
+## Vídeos
+
+Para ter vídeo nas 3 primeiras aulas da demonstração (precisa do [ffmpeg](https://ffmpeg.org/download.html)):
+
+```bash
+npm run video:demo -w api     # gera 60 s de demonstração em api/videos/demo (fora do Git)
+```
+
+**Publicar o vídeo de uma aula.** Roda no seu computador, que tem ffmpeg e CPU para
+converter, apontando para o banco e o R2 de produção no `api/.env`:
+
+```bash
+npm run video:publicar -w api -- --aula 12 "C:\videos\aula-arroz.mp4"
+```
+
+O id da aula e o comando prontos aparecem no editor do curso. Cada envio vai para uma pasta
+nova com chave nova, então trocar o vídeo invalida o antigo.
+
+**Configurar o Cloudflare R2 (uma vez):**
+1. Crie um bucket (privado, que é o padrão).
+2. Em *Manage API tokens*, crie um token com *Object Read & Write* nesse bucket e preencha
+   `R2_CONTA`, `R2_BUCKET`, `R2_CHAVE_ID` e `R2_CHAVE_SEGREDO`.
+3. Nas configurações do bucket → **CORS policy**, libere o site para baixar os pedaços:
+   ```json
+   [{ "AllowedOrigins": ["https://SEU-SITE"], "AllowedMethods": ["GET"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
+   ```
+
 ## Estrutura
 
 ```
@@ -108,12 +176,13 @@ api/
   migracoes/       SQL das tabelas (aplicado em ordem, uma vez só)
   src/
     seguranca/     senha, força da senha, sessão/cookie, bloqueio de login, CSRF
-    rotas/         auth (conta), cursos (aluno), admin (criador)
+    rotas/         auth (conta), cursos (aluno), admin (criador), player (reprodução protegida)
+    video/         ffmpeg → HLS, armazenamento (pasta local / R2), SigV4, playlists
     acesso.ts      a ÚNICA regra de quem pode assistir a cada aula
     demo.ts        curso de sushi de demonstração
   test/            testes com relógio controlado
 web/
   src/telas/       Acesso, Inicio, Curso, Aula, Conta, Admin, AdminCurso
-  src/componentes/ Fundo vivo, Capa gerada, Medidor de senha...
+  src/componentes/ Player, MarcaDagua, Fundo vivo, Capa gerada, Medidor de senha...
   e2e/fluxo.mjs    teste no navegador
 ```

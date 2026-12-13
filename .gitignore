@@ -5,3 +5,6 @@ coverage/
 .env.*
 !.env.example
 *.log
+
+# vídeos gerados (demonstração e testes locais)
+api/videos/
