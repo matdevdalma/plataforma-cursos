@@ -38,7 +38,10 @@ async function pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promi
     throw new ErroApi(0, 'Sem conexão com o servidor. Confira a internet.');
   }
   if (resposta.status === 204) return undefined as T;
-  const dados = await resposta.json().catch(() => ({}));
+  // A API sempre responde JSON. Se veio outra coisa (ex.: página HTML de "servidor acordando"
+  // ou de erro do proxy), não dá para confiar no conteúdo: vira erro, nunca "dados vazios".
+  const dados = await resposta.json().catch(() => null);
+  if (dados === null) throw new ErroApi(resposta.status, 'O servidor não respondeu direito. Tente de novo em instantes.');
   if (resposta.status === 401 && caminho !== '/auth/eu' && caminho !== '/auth/login') aoPerderSessao();
   if (!resposta.ok) {
     const problemas = dados.problemas ?? dados.detalhes?.map((d: { mensagem: string }) => d.mensagem) ?? [];
