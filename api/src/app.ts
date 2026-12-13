@@ -13,6 +13,10 @@ import { exigirLogin, identificar, opcoesCookie } from './seguranca/autenticar.j
 import { nuncaVazada, type ChecarVazada } from './seguranca/forca-senha.js';
 import { conferirOrigem } from './seguranca/origem.js';
 import { rotasPlayer } from './rotas/player.js';
+import { rotasComentarios } from './rotas/comentarios.js';
+import { rotasComunidade } from './rotas/comunidade.js';
+import { rotasEstudo } from './rotas/estudo.js';
+import { rotasRanking } from './rotas/ranking.js';
 import { armazenamentoLocal, type Armazenamento } from './video/armazenamento.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -43,6 +47,7 @@ export interface OpcoesApp {
  *   /api/auth/...    cadastro, login, sair, eu, esqueci/redefinir senha, aparelhos
  *   /api/...         config, vitrine de cursos, curso, aula, progresso
  *   /api/admin/...   painel do criador (só admin)
+ *   comentários, comunidade, moderação, anotações, avaliações, ranking e perfil (fase 3)
  */
 export function criarApp(banco: Banco, op: OpcoesApp = {}) {
   const app = express();
@@ -100,6 +105,10 @@ export function criarApp(banco: Banco, op: OpcoesApp = {}) {
   );
   api.use('/admin', exigirLogin, rotasAdmin(banco, { agora }));
   api.use(rotasPlayer(banco, { agora, armazenamento }));
+  api.use(rotasComentarios(banco, { agora }));
+  api.use(rotasComunidade(banco, { agora, armazenamento }));
+  api.use(rotasEstudo(banco, { agora }));
+  api.use(rotasRanking(banco, { agora }));
   // Armazenamento local: os pedaços do vídeo saem daqui, com link assinado que expira.
   if ('conferir' in armazenamento) {
     const local = armazenamento as ReturnType<typeof armazenamentoLocal>;
@@ -109,7 +118,7 @@ export function criarApp(banco: Banco, op: OpcoesApp = {}) {
       if (!arquivo) return void res.status(403).json({ erro: 'Link inválido ou vencido.' });
       // Os pedaços são criptografados e o link expira: pode ficar no cache do navegador.
       res.set('Cache-Control', 'private, max-age=3600');
-      res.type('video/mp2t').sendFile(arquivo);
+      res.type(caminho.endsWith('.jpg') ? 'image/jpeg' : 'video/mp2t').sendFile(arquivo);
     });
   }
   api.use(rotasCursos(banco, { agora }));

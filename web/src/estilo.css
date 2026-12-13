@@ -2086,6 +2086,1014 @@ a:hover .capa-enso {
 
 /* ------------------------------------------------------------- Celular */
 
+/* =====================================================================
+   Fase 3: comentários, comunidade, avaliações, ranking, perfil, moderação
+   ===================================================================== */
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.centro {
+  text-align: center;
+}
+.cabeca-pagina {
+  margin-bottom: 1.6rem;
+}
+.cabeca-pagina h1 {
+  font-size: clamp(1.9rem, 4vw, 2.8rem);
+}
+
+/* --- avatar, selos, autor --- */
+.avatar {
+  --tom: 20;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff8ef;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.28), transparent 55%),
+    linear-gradient(140deg, hsl(calc(var(--tom) * 1deg + 5deg) 70% 50%), hsl(calc(var(--tom) * 1deg - 15deg) 65% 32%));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+  user-select: none;
+}
+.avatar-equipe {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), transparent 55%),
+    conic-gradient(from 200deg, var(--ouro), var(--destaque), var(--ouro));
+  box-shadow: 0 0 0 2px var(--tinta), 0 0 0 3px var(--ouro);
+}
+.avatar-vazio {
+  background: var(--linha);
+}
+.autor {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.autor-nome {
+  font-weight: 700;
+  color: var(--papel);
+  text-decoration: none;
+}
+.autor-nome:hover {
+  text-decoration: underline;
+}
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--papel-2);
+  border: 1px solid var(--linha-forte);
+  white-space: nowrap;
+}
+.selo-equipe {
+  color: var(--tinta);
+  border-color: transparent;
+  background: linear-gradient(120deg, var(--ouro), color-mix(in oklab, var(--ouro) 60%, #fff));
+}
+.selo-util,
+.selo-resolvido {
+  color: var(--verde);
+  border-color: color-mix(in oklab, var(--verde) 45%, transparent);
+  background: color-mix(in oklab, var(--verde) 10%, transparent);
+}
+.selo-alerta {
+  color: var(--erro);
+  border-color: color-mix(in oklab, var(--erro) 45%, transparent);
+}
+.selo-fixado {
+  margin-left: 0.4rem;
+  color: var(--ouro);
+  border-color: color-mix(in oklab, var(--ouro) 45%, transparent);
+}
+
+/* --- estrelas --- */
+.estrelas {
+  --valor: 1;
+  display: inline-block;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  background: linear-gradient(90deg, var(--ouro) calc(var(--valor) * 100%), rgba(243, 236, 226, 0.18) 0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  vertical-align: -0.08em;
+}
+.escolher-estrelas {
+  display: inline-flex;
+}
+.escolher-estrelas button {
+  background: none;
+  border: 0;
+  padding: 0.1rem 0.12rem;
+  font-size: 1.45rem;
+  line-height: 1;
+  color: rgba(243, 236, 226, 0.22);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.escolher-estrelas button.acesa {
+  color: var(--ouro);
+  text-shadow: 0 0 14px color-mix(in oklab, var(--ouro) 55%, transparent);
+}
+.escolher-estrelas button:hover {
+  transform: scale(1.25) rotate(-8deg);
+}
+.escolher-estrelas button:focus-visible {
+  outline: 2px solid var(--destaque);
+  border-radius: 6px;
+}
+.avaliar-aula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+  margin: -0.4rem 0 1.2rem;
+  color: var(--papel-2);
+  font-size: 0.92rem;
+}
+.nota-media small {
+  color: var(--papel-3);
+}
+.nota-minha {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.botao-estado {
+  cursor: default;
+  color: var(--papel-2);
+  border-style: dashed;
+}
+.cartao-nota {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--papel-2);
+}
+.cartao-nota small {
+  color: var(--papel-3);
+}
+.curso-nota {
+  margin-left: 0.7rem;
+  color: var(--papel-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* --- avaliações do curso --- */
+.avaliacoes {
+  margin-top: 3.5rem;
+  display: grid;
+  gap: 1.4rem;
+}
+.nota-grande {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin: 0;
+}
+.nota-grande strong {
+  font-family: var(--f-titulo);
+  font-size: 3.4rem;
+  line-height: 1;
+  background: linear-gradient(160deg, var(--papel), var(--ouro));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.nota-grande small {
+  color: var(--papel-3);
+}
+.avaliar-curso {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1.2rem;
+  border-radius: var(--raio);
+  border: 1px solid color-mix(in oklab, var(--ouro) 35%, transparent);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--ouro) 12%, transparent), transparent 60%),
+    var(--vidro);
+}
+.avaliar-curso p {
+  margin: 0;
+}
+.avaliar-curso .botao {
+  justify-self: start;
+}
+.depoimentos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+.depoimento {
+  padding: 1.2rem 1.3rem;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+  background: linear-gradient(160deg, rgba(243, 236, 226, 0.05), transparent 60%), var(--vidro);
+}
+.depoimento.oculto {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.depoimento blockquote {
+  margin: 0.6rem 0;
+  font-family: var(--f-titulo);
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+.depoimento footer {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--papel-3);
+}
+.depoimento footer .acao {
+  margin-left: auto;
+}
+
+/* --- escrever (comentário, anotação) --- */
+textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 3.2rem;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--linha-forte);
+  background: rgba(13, 11, 10, 0.55);
+  color: var(--papel);
+  font: inherit;
+  line-height: 1.5;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+textarea:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--destaque) 70%, transparent);
+  box-shadow: 0 0 0 4px var(--destaque-suave);
+}
+.escrever {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.4rem;
+}
+.escrever-resposta {
+  margin: 0.7rem 0 0.2rem;
+}
+.escrever-rodape {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.escrever-rodape small {
+  margin-right: auto;
+  color: var(--papel-3);
+  font-size: 0.78rem;
+}
+.escrever-rodape small.quase {
+  color: var(--erro);
+}
+.escrever-rodape .espaco {
+  flex: 1;
+}
+
+/* --- comentários --- */
+.comentarios-total {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  color: var(--papel-3);
+}
+.lista-comentarios,
+.respostas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fio {
+  position: relative;
+  padding: 1rem 0;
+  border-top: 1px solid var(--linha);
+}
+.fio > .selo-resolvido {
+  position: absolute;
+  top: 1rem;
+  right: 0;
+}
+.respostas {
+  margin: 0.4rem 0 0 1.1rem;
+  padding-left: 1.2rem;
+  border-left: 2px solid var(--linha);
+}
+.fio.resolvido .respostas {
+  border-left-color: color-mix(in oklab, var(--verde) 40%, transparent);
+}
+.respostas li {
+  padding-top: 0.8rem;
+}
+.comentario {
+  display: flex;
+  gap: 0.8rem;
+  animation: entrar-comentario 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes entrar-comentario {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.comentario-corpo {
+  flex: 1;
+  min-width: 0;
+}
+.comentario header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-right: 6.5rem;
+}
+.respostas .comentario header {
+  padding-right: 0;
+}
+.comentario time,
+.post time {
+  font-size: 0.78rem;
+  color: var(--papel-3);
+}
+.comentario-texto,
+.post-texto {
+  margin: 0.3rem 0 0.4rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comentario-equipe .comentario-texto {
+  padding: 0.5rem 0.8rem;
+  border-radius: 4px 12px 12px 12px;
+  background: color-mix(in oklab, var(--ouro) 8%, transparent);
+  border: 1px solid color-mix(in oklab, var(--ouro) 22%, transparent);
+}
+.comentario-util .comentario-texto {
+  padding: 0.5rem 0.8rem;
+  border-radius: 4px 12px 12px 12px;
+  background: color-mix(in oklab, var(--verde) 9%, transparent);
+  border: 1px solid color-mix(in oklab, var(--verde) 28%, transparent);
+}
+.comentario-removido p {
+  margin: 0.4rem 0;
+  font-style: italic;
+  color: var(--papel-3);
+}
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.4rem;
+}
+.acao {
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  border: 0;
+  background: none;
+  color: var(--papel-3);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+.acao:hover {
+  color: var(--papel);
+  background: var(--linha);
+}
+.acao.perigo:hover {
+  color: var(--erro);
+}
+.acao-feita {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+  color: var(--papel-3);
+}
+.curtir.ativo {
+  color: var(--destaque);
+}
+.curtir .coracao,
+.curtir span[aria-hidden] {
+  display: inline-block;
+}
+.curtir.ativo .coracao {
+  animation: pulsar 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes pulsar {
+  40% {
+    transform: scale(1.6);
+  }
+}
+.motivos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 12px;
+  background: var(--linha);
+}
+
+/* --- anotações --- */
+.lista-anotacoes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.lista-anotacoes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--linha);
+  background: rgba(243, 236, 226, 0.03);
+}
+.lista-anotacoes p {
+  flex: 1;
+  margin: 0.1rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tempo {
+  flex: none;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--destaque) 40%, transparent);
+  background: var(--destaque-suave);
+  color: var(--papel);
+  font: inherit;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+button.tempo {
+  cursor: pointer;
+}
+button.tempo:hover {
+  background: color-mix(in oklab, var(--destaque) 35%, transparent);
+}
+
+/* --- filtros (chips) --- */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.4rem;
+}
+.filtros button {
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--linha-forte);
+  background: rgba(243, 236, 226, 0.03);
+  color: var(--papel-2);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+.filtros button:hover {
+  color: var(--papel);
+  transform: translateY(-1px);
+}
+.filtros button[aria-pressed='true'] {
+  color: var(--papel);
+  border-color: color-mix(in oklab, var(--destaque) 60%, transparent);
+  background: var(--destaque-suave);
+}
+.filtros-pequenos {
+  margin-bottom: 0;
+}
+.filtros-pequenos button {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+/* --- comunidade --- */
+.novo-post-fechado {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 1.4rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha-forte);
+  background:
+    radial-gradient(80% 140% at var(--mx) 0%, var(--destaque-suave), transparent 60%),
+    var(--vidro);
+  color: var(--papel-3);
+  font: inherit;
+  text-align: left;
+  cursor: text;
+  transition: border-color 0.2s;
+}
+.novo-post-fechado:hover {
+  border-color: color-mix(in oklab, var(--destaque) 50%, transparent);
+}
+.novo-post-fechado > span:nth-child(2) {
+  flex: 1;
+}
+.novo-post {
+  display: grid;
+  gap: 0.7rem;
+  margin-bottom: 1.4rem;
+  padding: 1rem;
+  border-radius: var(--raio);
+  border: 1px solid color-mix(in oklab, var(--destaque) 40%, transparent);
+  background: var(--vidro);
+  animation: entrar-comentario 0.35s both;
+}
+.previa-foto {
+  position: relative;
+  justify-self: start;
+}
+.previa-foto img {
+  display: block;
+  max-height: 220px;
+  max-width: 100%;
+  border-radius: 12px;
+}
+.previa-foto .acao {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  background: rgba(13, 11, 10, 0.75);
+}
+.feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.post {
+  --rx: 0deg;
+  --ry: 0deg;
+  --px: 50%;
+  --py: 0%;
+  padding: 1.1rem 1.2rem 0.8rem;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+  background:
+    radial-gradient(60% 90% at var(--px) var(--py), rgba(243, 236, 226, 0.06), transparent 70%),
+    var(--vidro);
+  backdrop-filter: blur(8px);
+  transition:
+    border-color 0.3s,
+    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.post.revelar.visivel {
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry));
+}
+.post:hover {
+  border-color: var(--linha-forte);
+}
+.post-fixado {
+  border-color: color-mix(in oklab, var(--ouro) 40%, transparent);
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in oklab, var(--ouro) 12%, transparent), transparent 60%),
+    var(--vidro);
+}
+.post-avisos .post-texto {
+  font-size: 1.05rem;
+}
+.post > header {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.post > header small {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.78rem;
+  color: var(--papel-3);
+}
+.post-texto {
+  margin: 0.8rem 0 0.6rem;
+  line-height: 1.6;
+}
+.post-foto {
+  display: block;
+  margin: 0 -0.2rem 0.6rem;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--linha);
+}
+.post-foto img {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.post-foto:hover img {
+  transform: scale(1.03);
+}
+.carregar-mais {
+  display: flex;
+  margin: 1.4rem auto 0;
+}
+.comunidade .comentarios {
+  margin-top: 1.4rem;
+}
+
+/* --- ranking --- */
+.podio {
+  list-style: none;
+  margin: 0.4rem 0 1.6rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: end;
+  gap: 0.8rem;
+}
+.degrau {
+  --rx: 0deg;
+  --ry: 0deg;
+  --altura: 150px;
+  animation: subir-degrau 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.3s;
+}
+.degrau-1 {
+  --altura: 200px;
+  animation-delay: 0.15s;
+}
+.degrau-2 {
+  animation-delay: 0.05s;
+}
+.degrau-3 {
+  --altura: 125px;
+  animation-delay: 0.25s;
+}
+@keyframes subir-degrau {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+.degrau a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  min-height: var(--altura);
+  padding: 1rem 0.6rem;
+  border-radius: 18px 18px 8px 8px;
+  border: 1px solid var(--linha-forte);
+  background:
+    radial-gradient(100% 70% at 50% 0%, rgba(243, 236, 226, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(243, 236, 226, 0.06), rgba(243, 236, 226, 0.01)),
+    var(--vidro);
+  text-align: center;
+  text-decoration: none;
+  color: var(--papel);
+}
+.degrau-1 a {
+  border-color: color-mix(in oklab, var(--ouro) 55%, transparent);
+  background:
+    radial-gradient(100% 80% at 50% 0%, color-mix(in oklab, var(--ouro) 25%, transparent), transparent 70%),
+    var(--vidro);
+  box-shadow: 0 30px 60px -30px color-mix(in oklab, var(--ouro) 60%, transparent);
+}
+.degrau.eu a {
+  outline: 2px solid var(--destaque);
+  outline-offset: 3px;
+}
+.medalha {
+  font-size: 1.8rem;
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+.degrau-1 .medalha {
+  font-size: 2.3rem;
+  animation: balançar 3s ease-in-out infinite;
+}
+@keyframes balançar {
+  50% {
+    transform: rotate(-8deg) translateY(-3px);
+  }
+}
+.degrau strong {
+  font-size: 0.98rem;
+}
+.degrau small {
+  font-size: 0.74rem;
+  color: var(--papel-3);
+}
+.pontos {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ouro);
+}
+.tabela-ranking {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.linha-ranking {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--linha);
+  background: rgba(243, 236, 226, 0.03);
+  transition:
+    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background 0.2s;
+}
+.linha-ranking:hover {
+  background: rgba(243, 236, 226, 0.07);
+}
+.linha-ranking.eu {
+  border-color: color-mix(in oklab, var(--destaque) 55%, transparent);
+  background: var(--destaque-suave);
+}
+.linha-ranking .posicao {
+  width: 2.2rem;
+  font-weight: 800;
+  color: var(--papel-3);
+  font-variant-numeric: tabular-nums;
+}
+.linha-ranking .nome {
+  flex: 1;
+  min-width: 0;
+  color: var(--papel);
+  text-decoration: none;
+  font-weight: 600;
+}
+.linha-ranking .nome small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--papel-3);
+}
+.eu-fora {
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed var(--linha-forte);
+}
+
+/* --- perfil --- */
+.perfil-topo {
+  display: flex;
+  align-items: center;
+  gap: 1.8rem;
+  margin-bottom: 2.4rem;
+}
+.perfil-topo h1 {
+  margin-bottom: 0.2rem;
+}
+.perfil-anel {
+  --faixa: 0;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 124px;
+}
+/* Anel de progresso até o próximo nível: um gradiente cônico recortado em aro. */
+.perfil-anel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from -90deg, var(--destaque), var(--ouro) calc(var(--faixa) * 360deg), rgba(243, 236, 226, 0.1) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  animation: girar-anel 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes girar-anel {
+  from {
+    transform: rotate(-120deg) scale(0.85);
+    opacity: 0;
+  }
+}
+.perfil-nivel {
+  margin: 0.2rem 0 0.5rem;
+  color: var(--papel-2);
+}
+.perfil-nivel strong {
+  color: var(--ouro);
+}
+.barra-nivel {
+  max-width: 360px;
+  margin-bottom: 0.3rem;
+}
+.barra-nivel span {
+  background: linear-gradient(90deg, var(--destaque), var(--ouro));
+}
+.conquistas h2 small,
+.historico h2 small {
+  font-family: var(--f-texto);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--papel-3);
+}
+.conquistas ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.8rem;
+}
+.conquista {
+  --rx: 0deg;
+  --ry: 0deg;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1.1rem 0.8rem;
+  border-radius: var(--raio);
+  border: 1px dashed var(--linha-forte);
+  text-align: center;
+  filter: grayscale(1);
+  opacity: 0.45;
+  transition:
+    opacity 0.7s,
+    transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.conquista.revelar.visivel {
+  opacity: 0.45;
+}
+.conquista.obtida,
+.conquista.obtida.revelar.visivel {
+  filter: none;
+  opacity: 1;
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--ouro) 40%, transparent);
+  background:
+    radial-gradient(90% 90% at 50% 0%, color-mix(in oklab, var(--ouro) 16%, transparent), transparent 70%),
+    var(--vidro);
+  transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry));
+}
+.conquista-emoji {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+.conquista.obtida .conquista-emoji {
+  animation: brilhar 4s ease-in-out infinite;
+}
+@keyframes brilhar {
+  50% {
+    filter: drop-shadow(0 0 10px color-mix(in oklab, var(--ouro) 70%, transparent));
+  }
+}
+.conquista small {
+  font-size: 0.75rem;
+  color: var(--papel-3);
+}
+.historico {
+  margin-top: 2.4rem;
+}
+.historico ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.historico li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+.historico li span {
+  flex: 1;
+}
+.historico time {
+  font-size: 0.8rem;
+  color: var(--papel-3);
+}
+.historico strong {
+  min-width: 3.2rem;
+  text-align: right;
+  color: var(--verde);
+}
+
+/* --- moderação --- */
+.fila-moderacao {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.denuncia {
+  padding: 1rem 1.2rem;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha-forte);
+  background: var(--vidro);
+}
+.denuncia.oculta {
+  border-color: color-mix(in oklab, var(--erro) 45%, transparent);
+}
+.denuncia header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.denuncia header small {
+  color: var(--papel-3);
+}
+.denuncia blockquote {
+  margin: 0.8rem 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 3px solid var(--linha-forte);
+  background: rgba(243, 236, 226, 0.03);
+  white-space: pre-wrap;
+}
+.motivos-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.denuncia footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.denuncia footer .espaco {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .podio {
+    gap: 0.4rem;
+  }
+  .degrau a {
+    padding: 0.8rem 0.3rem;
+  }
+  .degrau strong {
+    font-size: 0.85rem;
+  }
+  .perfil-topo {
+    flex-direction: column;
+    text-align: center;
+  }
+  .barra-nivel {
+    margin-inline: auto;
+  }
+  .comentario header {
+    padding-right: 0;
+  }
+  .fio > .selo-resolvido {
+    position: static;
+    margin: 0.4rem 0 0 2.9rem;
+  }
+  .respostas {
+    margin-left: 0.4rem;
+    padding-left: 0.8rem;
+  }
+  .topo nav {
+    flex-wrap: wrap;
+  }
+}
+
 @media (max-width: 900px) {
   .pagina-aula {
     grid-template-columns: 1fr;

@@ -150,7 +150,73 @@ await foto(p, '05c-outro-aparelho');
 ok('outro aparelho derruba a reprodução (com botão "Assistir aqui")');
 await outro.context().close();
 
-await p.getByRole('link', { name: 'Ana' }).click();
+// ---- Fase 3: comentários, anotações, comunidade, ranking e perfil
+await p.goto(`${URL}/#/curso/sushi-em-casa`);
+await p.getByRole('button', { name: /Fundamentos/ }).waitFor();
+if ((await p.getByRole('button', { name: /Fundamentos/ }).getAttribute('aria-expanded')) !== 'true') {
+  await p.getByRole('button', { name: /Fundamentos/ }).click();
+}
+await p.locator('.modulos').getByRole('link', { name: /O arroz perfeito/ }).click();
+await p.getByRole('tab', { name: /Comentários/ }).click();
+const meuComentario = `Lavei o arroz 5 vezes e ficou no ponto! ${Date.now() % 10000}`;
+await p.getByPlaceholder('Deixe seu comentário ou dúvida').fill(meuComentario);
+await p.locator('.comentarios > .escrever').getByRole('button', { name: 'Publicar' }).click();
+await p.getByText(meuComentario).waitFor();
+await p.getByText(/Publicado!/).first().waitFor();
+// curtir o comentário de outra pessoa
+const curtir = p.locator('.comentario').filter({ hasText: 'vinagre' }).getByRole('button', { name: /Curtir|\d/ }).first();
+const antes = await curtir.getAttribute('aria-pressed');
+await curtir.click();
+await p.waitForFunction(([el, a]) => el?.getAttribute('aria-pressed') !== a, [await curtir.elementHandle(), antes]);
+await foto(p, '15-comentarios', true);
+ok('comentar e curtir na aula');
+
+await p.getByRole('tab', { name: /anotações/ }).click();
+await p.getByLabel('Nova anotação').fill('Vinagre: 1 parte de açúcar para 3 de vinagre');
+await p.getByRole('button', { name: 'Salvar anotação' }).click();
+await p.locator('.lista-anotacoes').getByText('Vinagre: 1 parte').waitFor();
+ok('anotação com marca de tempo');
+
+await p.getByRole('link', { name: 'Comunidade' }).click();
+await p.getByRole('heading', { name: 'A turma na bancada' }).waitFor();
+await p.getByRole('button', { name: /Compartilhe uma dúvida/ }).click();
+// Foto de verdade gerada no próprio navegador (canvas → JPEG), sem arquivo no repositório.
+const jpeg = await p.evaluate(async () => {
+  const c = document.createElement('canvas');
+  c.width = 800;
+  c.height = 600;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 800, 600);
+  grad.addColorStop(0, '#e4572e');
+  grad.addColorStop(1, '#1b1210');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 800, 600);
+  const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
+  return Array.from(new Uint8Array(await b.arrayBuffer()));
+});
+await p.locator('.novo-post input[type=file]').setInputFiles({ name: 'uramaki.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) });
+await p.locator('.previa-foto img').waitFor();
+const meuPost = `Meu primeiro uramaki ${Date.now() % 10000}`;
+await p.getByLabel('Texto do post').fill(meuPost);
+await p.locator('.novo-post').getByRole('button', { name: 'Publicar' }).click();
+await p.locator('.post').filter({ hasText: meuPost }).locator('.post-foto img').waitFor();
+await p.waitForFunction(() => [...document.querySelectorAll('.post-foto img')].some((i) => i.naturalWidth > 0));
+await foto(p, '16-comunidade', true);
+ok('post com foto na comunidade');
+
+await p.getByRole('link', { name: 'Ranking' }).click();
+await p.locator('.podio .degrau').first().waitFor();
+await p.getByRole('button', { name: 'Geral' }).click();
+await p.locator('.linha-ranking.eu, .degrau.eu').first().waitFor();
+await foto(p, '17-ranking', true);
+ok('ranking com pódio e a minha posição');
+
+await p.getByRole('link', { name: 'Ana', exact: true }).click();
+await p.getByRole('heading', { name: /Conquistas/ }).waitFor();
+await foto(p, '18-perfil', true);
+ok('perfil com nível e conquistas');
+
+await p.getByRole('link', { name: 'Conta e segurança' }).click();
 await p.getByText('Aparelhos conectados').waitFor();
 await p.getByText('este aparelho').waitFor();
 await foto(p, '07-conta');
@@ -185,6 +251,16 @@ ok('criador libera acesso pelo e-mail');
 await p.getByRole('tab', { name: 'Aparência' }).click();
 await p.getByLabel('Nome da escola').waitFor();
 await foto(p, '10-aparencia');
+
+await p.getByRole('link', { name: 'Moderação' }).click();
+await p.getByRole('heading', { name: 'Denúncias' }).waitFor();
+const item = p.locator('.denuncia').filter({ hasText: 'facas importadas' });
+if (await item.count()) {
+  await foto(p, '19-moderacao');
+  await item.getByRole('button', { name: 'Remover' }).click();
+  await p.getByText(/Removido/).waitFor();
+}
+ok('moderação: fila de denúncias');
 await sair(p);
 
 // =========================================================== Celular
@@ -201,6 +277,9 @@ await c.getByRole('button', { name: 'Menu' }).click();
 await c.getByRole('link', { name: /Continuar de onde parou/ }).click();
 await c.getByRole('button', { name: /Concluída|Marcar como concluída/ }).waitFor();
 await foto(c, '14-celular-aula');
+await c.goto(`${URL}/#/ranking`);
+await c.locator('.podio .degrau').first().waitFor();
+await foto(c, '20-celular-ranking', true);
 // nada pode vazar para os lados no celular
 const larguraExtra = await c.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 if (larguraExtra > 1) erros.push(`[layout] página ${larguraExtra}px mais larga que a tela no celular`);

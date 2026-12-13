@@ -44,6 +44,19 @@ const marcar = await pedir('PUT', `/api/aulas/${aula.id}/concluida`, { concluida
 conferir(marcar.status === 200 && marcar.dados.concluida, 'marcar aula como concluída');
 const semVideo = await pedir('POST', `/api/aulas/${aula.id}/reproducao`);
 conferir(semVideo.status === 404, 'aula sem vídeo não abre o player');
+conferir(typeof marcar.dados.pontos === 'number', 'concluir a aula informa os pontos ganhos');
+
+// Fase 3 no PostgreSQL de verdade (consultas com janela, agregação e jsonb)
+const comentario = await pedir('POST', `/api/aulas/${aula.id}/comentarios`, { texto: 'Teste de fumaça' });
+conferir(comentario.status === 201, 'comentar numa aula');
+const post = await pedir('POST', '/api/comunidade/posts', { categoria: 'conversa', texto: 'Olá da fumaça' });
+conferir(post.status === 201, 'publicar na comunidade');
+const feed = await pedir('GET', '/api/comunidade/posts');
+conferir(feed.status === 200 && feed.dados.posts.some((x) => x.texto === 'Olá da fumaça'), 'feed da comunidade');
+const ranking = await pedir('GET', '/api/ranking?periodo=semana');
+conferir(ranking.status === 200 && ranking.dados.eu?.pontos > 0, 'ranking da semana com a minha posição');
+const perfil = await pedir('GET', '/api/perfil');
+conferir(perfil.status === 200 && perfil.dados.conquistas.some((c) => c.id === 'conversa' && c.obtida), 'perfil com conquistas');
 
 const csrf = await fetch(`${BASE}/api/auth/sair`, { method: 'POST', headers: { cookie, origin: 'https://malicioso.com' } });
 conferir(csrf.status === 403, 'pedido de outro site é recusado (CSRF)');

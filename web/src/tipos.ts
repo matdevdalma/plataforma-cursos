@@ -29,6 +29,8 @@ export interface CursoResumo {
   concluidas: number;
   tem_acesso: boolean;
   continuar_aula_id: number | null;
+  nota: number | null;
+  avaliacoes: number;
 }
 
 export interface AulaItem {
@@ -46,10 +48,11 @@ export interface Modulo {
   aulas: AulaItem[];
 }
 
-export interface Curso extends Omit<CursoResumo, 'total_aulas' | 'duracao_total' | 'concluidas' | 'continuar_aula_id'> {
+export interface Curso extends Omit<CursoResumo, 'total_aulas' | 'duracao_total' | 'concluidas' | 'continuar_aula_id' | 'nota' | 'avaliacoes'> {
   descricao: string;
   publicado: boolean;
   modulos: Modulo[];
+  avaliacoes: AvaliacaoCurso;
 }
 
 export interface Material {
@@ -71,6 +74,8 @@ export interface Aula {
   proxima_id: number | null;
   progresso: { segundos: number; concluida: boolean };
   video: { qualidades: string[]; duracao_seg: number } | null;
+  avaliacao: AvaliacaoAula;
+  total_comentarios: number;
 }
 
 export interface Reproducao {
@@ -147,4 +152,141 @@ export interface Aluno {
   ips_30d: number;
   trocas_aparelho_30d: number;
   matriculas: MatriculaAdmin[];
+}
+
+// ------------------------------------------------------------------ comunidade (fase 3)
+export interface Autor {
+  id: number;
+  nome: string;
+  equipe: boolean;
+  nivel: string | null;
+}
+
+export interface Comentario {
+  id: number;
+  removido: boolean;
+  texto: string;
+  autor: Autor | null;
+  criado_em: string;
+  curtidas: number;
+  curti: boolean;
+  util: boolean;
+  meu: boolean;
+  denunciei: boolean;
+  denuncias?: number;
+}
+
+export interface ComentarioRaiz extends Comentario {
+  resolvido: boolean;
+  respostas: Comentario[];
+}
+
+export type Categoria = 'duvidas' | 'resultados' | 'conversa' | 'avisos';
+
+export interface Post {
+  id: number;
+  categoria: Categoria;
+  texto: string;
+  foto_url: string | null;
+  fixado: boolean;
+  criado_em: string;
+  autor: Autor;
+  curtidas: number;
+  curti: boolean;
+  denunciei: boolean;
+  respostas: number;
+  meu: boolean;
+  denuncias?: number;
+}
+
+export interface PostCompleto extends Post {
+  comentarios: ComentarioRaiz[];
+}
+
+export interface Anotacao {
+  id: number;
+  segundo: number;
+  texto: string;
+  criada_em: string;
+}
+
+export interface AvaliacaoAula {
+  media: number | null;
+  total: number;
+  minha: number | null;
+  pode: boolean;
+}
+
+export interface Depoimento {
+  usuario_id: number;
+  nome: string;
+  estrelas: number;
+  depoimento: string;
+  em: string;
+  oculto?: boolean;
+}
+
+export interface AvaliacaoCurso {
+  media: number | null;
+  total: number;
+  minha: { estrelas: number; depoimento: string } | null;
+  pode: boolean;
+  depoimentos: Depoimento[];
+}
+
+export interface Nivel {
+  numero: number;
+  nome: string;
+  pontos: number;
+  minimo: number;
+  proximo: { nome: string; minimo: number } | null;
+}
+
+export interface Conquista {
+  id: string;
+  emoji: string;
+  nome: string;
+  descricao: string;
+  obtida: boolean;
+}
+
+export interface Perfil {
+  id: number;
+  nome: string;
+  equipe: boolean;
+  desde: string;
+  nivel: Nivel;
+  conquistas: Conquista[];
+  posicao_geral: number | null;
+  historico?: { tipo: string; pontos: number; em: string }[];
+}
+
+export type Periodo = 'semana' | 'mes' | 'geral';
+
+export interface LinhaRanking {
+  posicao: number;
+  id: number;
+  nome: string;
+  pontos: number;
+  nivel: string;
+  eu: boolean;
+}
+
+export interface Ranking {
+  periodo: Periodo;
+  desde: string;
+  lista: LinhaRanking[];
+  eu: LinhaRanking | null;
+}
+
+export interface Denuncia {
+  tipo: 'comentario' | 'post';
+  id: number;
+  texto: string;
+  autor: { id: number; nome: string };
+  link: string;
+  motivos: string[];
+  quantas: number;
+  oculto: boolean;
+  primeira: string;
 }

@@ -108,7 +108,7 @@ describe('player protegido', () => {
     let rep = await iniciar(n, amb.aulaId);
     amb.avancar(30_000);
     let s = await n.post(`/api/reproducoes/${rep.token}/sinal`).send({ posicao: 100, tocando: true });
-    expect(s.body).toEqual({ ativa: true, concluida: false });
+    expect(s.body).toMatchObject({ ativa: true, concluida: false, pontos: 0 });
 
     // Honesto: 3 sinais de 30 s avançando 30 s cada (90 s de 100 = 90% ≥ 85%).
     rep = await iniciar(n, amb.aulaId);
@@ -116,7 +116,7 @@ describe('player protegido', () => {
       amb.avancar(30_000);
       s = await n.post(`/api/reproducoes/${rep.token}/sinal`).send({ posicao: i * 30, tocando: true });
     }
-    expect(s.body).toEqual({ ativa: true, concluida: true });
+    expect(s.body).toMatchObject({ ativa: true, concluida: true, pontos: 10 });
     expect((await n.get(`/api/aulas/${amb.aulaId}`)).body.progresso).toEqual({ segundos: 90, concluida: true });
   });
 

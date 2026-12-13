@@ -1,5 +1,6 @@
 import type {
-  Aluno, Aula, Config, Reproducao, Curso, CursoAdmin, CursoArvore, CursoResumo, Material, ModuloAdmin, AulaAdmin, Sessao, Usuario,
+  Aluno, Anotacao, Aula, AvaliacaoAula, AvaliacaoCurso, Categoria, ComentarioRaiz, Config, Denuncia, Perfil, Periodo, Post,
+  PostCompleto, Ranking, Reproducao, Curso, CursoAdmin, CursoArvore, CursoResumo, Material, ModuloAdmin, AulaAdmin, Sessao, Usuario,
 } from './tipos';
 
 /**
@@ -27,12 +28,13 @@ export const quandoPerderSessao = (fn: () => void) => {
 
 async function pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
   let resposta: Response;
+  const binario = corpo instanceof Blob;
   try {
     resposta = await fetch(`/api${caminho}`, {
       method: metodo,
       credentials: 'same-origin',
-      headers: corpo === undefined ? {} : { 'Content-Type': 'application/json' },
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      headers: corpo === undefined ? {} : { 'Content-Type': binario ? corpo.type : 'application/json' },
+      body: corpo === undefined ? undefined : binario ? corpo : JSON.stringify(corpo),
     });
   } catch {
     throw new ErroApi(0, 'Sem conexão com o servidor. Confira a internet.');
@@ -68,12 +70,52 @@ export const api = {
   cursos: () => pedir<CursoResumo[]>('GET', '/cursos'),
   curso: (slug: string) => pedir<Curso>('GET', `/cursos/${slug}`),
   aula: (id: number) => pedir<Aula>('GET', `/aulas/${id}`),
-  marcarConcluida: (id: number, concluida: boolean) => pedir<void>('PUT', `/aulas/${id}/concluida`, { concluida }),
+  marcarConcluida: (id: number, concluida: boolean) => pedir<{ concluida: boolean; pontos: number }>('PUT', `/aulas/${id}/concluida`, { concluida }),
+
+  // comentários (aula ou post da comunidade)
+  comentarios: (aulaId: number) => pedir<ComentarioRaiz[]>('GET', `/aulas/${aulaId}/comentarios`),
+  comentar: (alvo: Alvo, texto: string, pai_id?: number) =>
+    pedir<{ id: number; pontos: number }>('POST', `${caminhoAlvo(alvo)}/comentarios`, { texto, pai_id }),
+  curtirComentario: (id: number, curtir: boolean) => pedir<{ curti: boolean; curtidas: number }>('PUT', `/comentarios/${id}/curtida`, { curtir }),
+  marcarUtil: (id: number, util: boolean) => pedir<void>('PUT', `/comentarios/${id}/util`, { util }),
+  denunciarComentario: (id: number, motivo: string) => pedir<void>('POST', `/comentarios/${id}/denuncia`, { motivo }),
+  apagarComentario: (id: number) => pedir<void>('DELETE', `/comentarios/${id}`),
+
+  // anotações e avaliações
+  anotacoes: (aulaId: number) => pedir<Anotacao[]>('GET', `/aulas/${aulaId}/anotacoes`),
+  anotar: (aulaId: number, segundo: number, texto: string) => pedir<Anotacao>('POST', `/aulas/${aulaId}/anotacoes`, { segundo, texto }),
+  apagarAnotacao: (id: number) => pedir<void>('DELETE', `/anotacoes/${id}`),
+  avaliarAula: (aulaId: number, estrelas: number) => pedir<AvaliacaoAula & { pontos: number }>('PUT', `/aulas/${aulaId}/avaliacao`, { estrelas }),
+  avaliarCurso: (slug: string, estrelas: number, depoimento: string) =>
+    pedir<AvaliacaoCurso & { pontos: number }>('PUT', `/cursos/${slug}/avaliacao`, { estrelas, depoimento }),
+
+  // comunidade
+  posts: (categoria: Categoria | '', antes?: number) =>
+    pedir<{ posts: Post[]; mais: number | null }>('GET', `/comunidade/posts?categoria=${categoria}${antes ? `&antes=${antes}` : ''}`),
+  post: (id: number) => pedir<PostCompleto>('GET', `/comunidade/posts/${id}`),
+  enviarFoto: (foto: Blob) => pedir<{ foto: string; url: string }>('POST', '/comunidade/fotos', foto),
+  publicar: (categoria: Categoria, texto: string, foto: string | null) =>
+    pedir<{ id: number; pontos: number }>('POST', '/comunidade/posts', { categoria, texto, foto }),
+  curtirPost: (id: number, curtir: boolean) => pedir<{ curti: boolean; curtidas: number }>('PUT', `/comunidade/posts/${id}/curtida`, { curtir }),
+  fixarPost: (id: number, fixado: boolean) => pedir<void>('PUT', `/comunidade/posts/${id}/fixado`, { fixado }),
+  denunciarPost: (id: number, motivo: string) => pedir<void>('POST', `/comunidade/posts/${id}/denuncia`, { motivo }),
+  apagarPost: (id: number) => pedir<void>('DELETE', `/comunidade/posts/${id}`),
+
+  // ranking e perfil
+  ranking: (periodo: Periodo) => pedir<Ranking>('GET', `/ranking?periodo=${periodo}`),
+  perfil: (id?: number) => pedir<Perfil>('GET', id ? `/perfil/${id}` : '/perfil'),
+
+  // moderação (equipe)
+  denuncias: () => pedir<Denuncia[]>('GET', '/moderacao/denuncias'),
+  decidir: (tipo: 'comentario' | 'post', id: number, decisao: 'remover' | 'manter') =>
+    pedir<void>('POST', '/moderacao/decisao', { tipo, id, decisao }),
+  ocultarDepoimento: (curso_id: number, usuario_id: number, oculto: boolean) =>
+    pedir<void>('PUT', '/moderacao/depoimentos', { curso_id, usuario_id, oculto }),
 
   // player
   iniciarReproducao: (aulaId: number) => pedir<Reproducao>('POST', `/aulas/${aulaId}/reproducao`),
   sinal: (token: string, posicao: number, tocando: boolean) =>
-    pedir<{ ativa: boolean; concluida?: boolean; motivo?: string }>('POST', `/reproducoes/${token}/sinal`, { posicao, tocando }),
+    pedir<{ ativa: boolean; concluida?: boolean; pontos?: number; motivo?: string }>('POST', `/reproducoes/${token}/sinal`, { posicao, tocando }),
   /** Ao sair da página: keepalive deixa o pedido terminar mesmo com a aba fechando. */
   encerrarReproducao: (token: string) =>
     void fetch(`/api/reproducoes/${token}/encerrar`, { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {}),
@@ -103,3 +145,7 @@ export const api = {
     usuario: (id: number, d: { papel?: string; bloqueado?: boolean }) => pedir<void>('PATCH', `/admin/usuarios/${id}`, d),
   },
 };
+
+/** Onde fica um comentário: numa aula ou num post da comunidade. */
+export type Alvo = { aula: number } | { post: number };
+const caminhoAlvo = (a: Alvo) => ('aula' in a ? `/aulas/${a.aula}` : `/comunidade/posts/${a.post}`);

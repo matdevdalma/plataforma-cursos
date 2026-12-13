@@ -8,7 +8,11 @@ import { Admin } from './telas/Admin';
 import { Aula } from './telas/Aula';
 import { Conta } from './telas/Conta';
 import { Curso } from './telas/Curso';
+import { Comunidade } from './telas/Comunidade';
 import { Inicio } from './telas/Inicio';
+import { Moderacao } from './telas/Moderacao';
+import { Perfil } from './telas/Perfil';
+import { Ranking } from './telas/Ranking';
 
 function Telas() {
   const { usuario } = useSessao();
@@ -26,6 +30,10 @@ function Telas() {
   if (tela === 'curso' && resto[0]) conteudo = <Curso slug={resto[0]} />;
   else if (tela === 'aula' && resto[0]) conteudo = <Aula id={Number(resto[0])} />;
   else if (tela === 'conta') conteudo = <Conta />;
+  else if (tela === 'comunidade') conteudo = <Comunidade partes={resto} />;
+  else if (tela === 'ranking') conteudo = <Ranking />;
+  else if (tela === 'perfil') conteudo = <Perfil id={resto[0] ? Number(resto[0]) : undefined} />;
+  else if (tela === 'moderacao' && usuario.papel !== 'aluno') conteudo = <Moderacao />;
   else if (tela === 'admin' && usuario.papel === 'admin') conteudo = <Admin partes={resto} />;
   else conteudo = <Inicio />;
 

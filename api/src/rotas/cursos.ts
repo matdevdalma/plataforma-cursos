@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { acessoAula } from '../acesso.js';
 import type { Banco } from '../banco.js';
 import { ErroHttp, naoEncontrado } from '../erros.js';
+import { registrarConclusao } from '../pontos.js';
 import { usuarioDe } from '../seguranca/autenticar.js';
+import { resumoAvaliacaoAula, resumoAvaliacaoCurso } from './estudo.js';
 import * as v from '../validacao.js';
 
 interface LinhaAula {
@@ -54,7 +56,9 @@ export function rotasCursos(banco: Banco, op: { agora: () => Date }) {
                    LEFT JOIN progresso p ON p.aula_id = a.id AND p.usuario_id = $1
                   WHERE m.curso_id = c.id AND p.concluida_em IS NULL
                   ORDER BY m.ordem, a.ordem, a.id LIMIT 1)
-              ) AS continuar_aula_id
+              ) AS continuar_aula_id,
+              (SELECT round(avg(av.estrelas)::numeric, 1)::float FROM avaliacoes_curso av WHERE av.curso_id = c.id) AS nota,
+              (SELECT count(*)::int FROM avaliacoes_curso av WHERE av.curso_id = c.id) AS avaliacoes
          FROM cursos c
         WHERE c.publicado
         ORDER BY c.id`,
@@ -89,7 +93,8 @@ export function rotasCursos(banco: Banco, op: { agora: () => Date }) {
         ORDER BY m.ordem, m.id, a.ordem, a.id`,
       [curso.id, u.id],
     );
-    res.json({ ...curso, modulos: montarModulos(rows) });
+    const avaliacoes = await resumoAvaliacaoCurso(banco, res.locals.usuario, curso.id, op.agora());
+    res.json({ ...curso, modulos: montarModulos(rows), avaliacoes });
   });
 
   r.get('/aulas/:id', async (req, res) => {
@@ -123,6 +128,10 @@ export function rotasCursos(banco: Banco, op: { agora: () => Date }) {
       banco.query<{ titulo: string }>('SELECT titulo FROM modulos WHERE id = $1', [aula.modulo_id]),
       banco.query('SELECT qualidades, duracao_seg FROM videos WHERE aula_id = $1', [aula.id]),
     ]);
+    const [avaliacao, { rows: coment }] = await Promise.all([
+      resumoAvaliacaoAula(banco, usuario, aula),
+      banco.query<{ n: number }>('SELECT count(*)::int AS n FROM comentarios WHERE aula_id = $1 AND removido_em IS NULL', [aula.id]),
+    ]);
     const i = sequencia.findIndex((s) => s.id === aula.id);
     const { publicado: _, ...dados } = aula;
     res.json({
@@ -135,10 +144,15 @@ export function rotasCursos(banco: Banco, op: { agora: () => Date }) {
       progresso: prog[0] ?? { segundos: 0, concluida: false },
       // O progresso de quem tem vídeo vem do player (rotas/player.ts), medido no servidor.
       video: video[0] ?? null,
+      avaliacao,
+      total_comentarios: coment[0]?.n ?? 0,
     });
   });
 
-  /** Botão "marcar como concluída" (ou desmarcar). */
+  /**
+   * Botão "marcar como concluída" (ou desmarcar). Aula COM vídeo só conclui assistindo
+   * (o player mede no servidor); senão o botão viraria atalho para ganhar pontos.
+   */
   r.put('/aulas/:id/concluida', async (req, res) => {
     const usuario = usuarioDe(res);
     const agora = op.agora();
@@ -146,16 +160,22 @@ export function rotasCursos(banco: Banco, op: { agora: () => Date }) {
     if (!aula) throw naoEncontrado('Aula');
     if (!pode) throw new ErroHttp(403, 'Sem acesso a esta aula.');
     const { concluida } = z.object({ concluida: z.boolean() }).parse(req.body);
+    const { rows: temVideo } = await banco.query('SELECT 1 FROM videos WHERE aula_id = $1', [aula.id]);
+    if (concluida && temVideo[0] && usuario.papel === 'aluno') {
+      throw new ErroHttp(409, 'Esta aula conclui sozinha quando você assiste ao vídeo.');
+    }
 
-    await banco.query(
+    const { rows } = await banco.query<{ agora_concluiu: boolean }>(
       `INSERT INTO progresso (usuario_id, aula_id, concluida_em, atualizado_em)
        VALUES ($1, $2, CASE WHEN $3::boolean THEN $4::timestamptz END, $4)
        ON CONFLICT (usuario_id, aula_id) DO UPDATE
           SET concluida_em = CASE WHEN $3::boolean THEN coalesce(progresso.concluida_em, $4::timestamptz) END,
-              atualizado_em = $4`,
+              atualizado_em = $4
+       RETURNING concluida_em = $4 AS agora_concluiu`,
       [usuario.id, aula.id, concluida, agora],
     );
-    res.json({ concluida });
+    const pontos = rows[0]?.agora_concluiu ? await registrarConclusao(banco, usuario.id, aula.id, agora) : 0;
+    res.json({ concluida, pontos });
   });
 
   return r;
