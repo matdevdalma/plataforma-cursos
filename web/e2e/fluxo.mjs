@@ -123,7 +123,8 @@ await sair(p);
 // Criador: editor de curso e liberar acesso.
 await entrar(p, 'chef@demo.local', 'Hashi-Nori-Wasabi-27');
 await p.getByRole('link', { name: 'Painel do criador' }).click();
-await p.getByRole('link', { name: /Sushi em Casa/ }).click();
+await p.getByRole('heading', { name: 'Painel do criador' }).waitFor();
+await p.locator('.lista-admin').getByRole('link', { name: /Sushi em Casa/ }).click();
 await p.getByRole('heading', { name: 'Módulos e aulas' }).waitFor();
 const novaAula = `Shari para 20 pessoas ${Date.now() % 10000}`;
 await p.getByLabel('Título da nova aula').first().fill(novaAula);
