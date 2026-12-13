@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verificar:
+    name: Tipos, testes e build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  postgres-real:
+    # Os testes usam PostgreSQL em memória (PGlite). Aqui tudo roda num PostgreSQL de verdade,
+    # em modo produção (cookie Secure, site servido pela API), como no Render.
+    name: Fumaça no PostgreSQL real
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cursos
+          POSTGRES_PASSWORD: cursos
+          POSTGRES_DB: cursos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cursos -d cursos"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://cursos:cursos@localhost:5432/cursos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run db:migrar
+      - name: Migrar de novo não faz nada (idempotente)
+        run: npm run db:migrar
+      - name: Sobe a API em modo produção e percorre o caminho principal
+        env:
+          NODE_ENV: production
+          CRIAR_DEMO: "1"
+          URL_PUBLICA: http://localhost:3333
+          CHECAR_SENHAS_VAZADAS: "0"
+        run: |
+          node api/dist/servidor.js &
+          for i in $(seq 1 30); do curl -sf localhost:3333/api/saude && break; sleep 1; done
+          node api/scripts/fumaca.mjs
+
+  navegador:
+    # Abre o site num navegador de verdade: cadastro com senha forte, aula, conclusão,
+    # painel do criador e o layout de celular.
+    name: Site no navegador
+    runs-on: ubuntu-latest
+    env:
+      CHECAR_SENHAS_VAZADAS: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Sobe API (banco em memória) e site, e percorre o fluxo
+        run: |
+          npm run dev > dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:5173/api/saude && break; sleep 1; done
+          node web/e2e/fluxo.mjs || (cat dev.log; exit 1)

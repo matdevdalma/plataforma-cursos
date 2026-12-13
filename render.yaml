@@ -1,0 +1,27 @@
+# "Blueprint" do Render: no painel do Render, New → Blueprint → escolher este repositório.
+# Um serviço só: a API serve o site já compilado (mesma origem = cookie de sessão seguro).
+# Cada criador de conteúdo (cliente) = uma cópia deste serviço com o próprio banco.
+services:
+  - type: web
+    name: plataforma-cursos
+    runtime: node
+    plan: free            # dorme após 15 min; para vender de verdade use o Starter (sem espera)
+    region: virginia      # perto do banco no Neon (AWS us-east-1)
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node api/dist/servidor.js
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL     # connection string do Neon
+        sync: false
+      - key: URL_PUBLICA      # ex.: https://plataforma-cursos.onrender.com
+        sync: false
+      - key: CONFIAR_PROXY
+        value: "1"
+      - key: EMAIL_MODO       # troque para brevo e preencha BREVO_CHAVE e EMAIL_REMETENTE
+        value: log
+      - key: CRIAR_DEMO       # vitrine: recria o curso de demonstração a cada início
+        value: "1"
