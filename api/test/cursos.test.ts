@@ -88,19 +88,6 @@ describe('acesso às aulas', () => {
 });
 
 describe('progresso', () => {
-  it('conclui sozinha ao passar de 90% e não "desconclui" ao voltar o vídeo', async () => {
-    const amb = await criarAmbiente();
-    const n = await amb.aluna();
-    const id = await amb.idAula('Hossomaki passo a passo'); // 780 s
-    const url = `/api/aulas/${id}/progresso`;
-
-    expect((await n.put(url).send({ segundos: 600 })).body).toEqual({ segundos: 600, concluida: false });
-    expect((await n.put(url).send({ segundos: 703 })).body.concluida).toBe(true); // 703 ≥ 702
-    expect((await n.put(url).send({ segundos: 10 })).body).toEqual({ segundos: 10, concluida: true });
-    // não passa da duração
-    expect((await n.put(url).send({ segundos: 50000 })).body.segundos).toBe(780);
-  });
-
   it('botão de concluir marca e desmarca', async () => {
     const amb = await criarAmbiente();
     const n = await amb.aluna();
@@ -111,10 +98,17 @@ describe('progresso', () => {
     expect((await n.get(`/api/aulas/${id}`)).body.progresso.concluida).toBe(false);
   });
 
-  it('sem acesso não grava progresso', async () => {
+  it('sem acesso não marca aula', async () => {
     const amb = await criarAmbiente();
     const n = await amb.visitante();
-    const r = await n.put(`/api/aulas/${await amb.idAula('Hot roll crocante')}/progresso`).send({ segundos: 100 });
+    const r = await n.put(`/api/aulas/${await amb.idAula('Hot roll crocante')}/concluida`).send({ concluida: true });
     expect(r.status).toBe(403);
+  });
+
+  it('a rota antiga de progresso livre não existe mais (dava para "assistir" sem assistir)', async () => {
+    const amb = await criarAmbiente();
+    const n = await amb.aluna();
+    const r = await n.put(`/api/aulas/${await amb.idAula('Hot roll crocante')}/progresso`).send({ segundos: 700 });
+    expect(r.status).toBe(404);
   });
 });

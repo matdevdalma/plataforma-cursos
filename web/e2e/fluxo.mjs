@@ -113,6 +113,43 @@ await p.getByRole('heading', { name: 'Módulos e aulas' }).or(p.locator('.modulo
 await foto(p, '06-curso', true);
 ok('página do curso com módulos e progresso');
 
+// ---- Player protegido (precisa do vídeo de demonstração: npm run video:demo -w api)
+await p.goto(`${URL}/#/curso/sushi-em-casa`);
+await p.getByRole('button', { name: /Fundamentos/ }).waitFor();
+if ((await p.getByRole('button', { name: /Fundamentos/ }).getAttribute('aria-expanded')) !== 'true') {
+  await p.getByRole('button', { name: /Fundamentos/ }).click();
+}
+await p.getByRole('link', { name: /Boas-vindas/ }).click();
+await p.getByRole('button', { name: 'Assistir', exact: true }).first().click();
+await p.waitForFunction(() => (document.querySelector('.player-video')?.currentTime ?? 0) > 1.5, null, { timeout: 20_000 });
+ok('vídeo HLS criptografado toca');
+
+const marcaTexto = await p.locator('.marca-dagua').textContent();
+if (!marcaTexto?.includes('aluna@demo.local')) erros.push(`[player] marca d'água sem o e-mail: ${marcaTexto}`);
+await p.evaluate(() => document.querySelector('.marca-dagua')?.remove());
+await p.locator('.marca-dagua').waitFor({ state: 'attached' });
+ok("marca d'água com o e-mail, e volta se for apagada");
+
+await p.locator('.player').hover();
+await p.getByRole('button', { name: 'Velocidade' }).click();
+await p.getByRole('menuitemradio', { name: '1.5x' }).click();
+const taxa = await p.evaluate(() => document.querySelector('.player-video')?.playbackRate);
+if (taxa !== 1.5) erros.push(`[player] velocidade ${taxa}, esperado 1.5`);
+await foto(p, '05b-player');
+ok('menu de velocidade');
+
+// Mesma conta em outro aparelho: começar lá derruba aqui (no próximo pedido de playlist/sinal).
+const outro = await abrir(1280, 800);
+await entrar(outro, 'aluna@demo.local', 'Arroz-Kombu-Gengibre-9');
+await outro.goto(p.url()); // mesma aula
+await outro.getByRole('button', { name: 'Assistir', exact: true }).first().click();
+await outro.waitForFunction(() => (document.querySelector('.player-video')?.currentTime ?? 0) > 0.5, null, { timeout: 20_000 });
+await p.evaluate(() => document.querySelector('.player-video')?.pause()); // pausar manda o sinal na hora
+await p.getByText('Sua conta começou a assistir em outro aparelho.').waitFor();
+await foto(p, '05c-outro-aparelho');
+ok('outro aparelho derruba a reprodução (com botão "Assistir aqui")');
+await outro.context().close();
+
 await p.getByRole('link', { name: 'Ana' }).click();
 await p.getByText('Aparelhos conectados').waitFor();
 await p.getByText('este aparelho').waitFor();

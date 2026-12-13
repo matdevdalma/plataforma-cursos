@@ -146,6 +146,8 @@ function Alunos() {
                   <small>{a.email}</small>
                   {/* Muitos IPs diferentes em 30 dias = provável conta compartilhada. */}
                   {a.ips_30d > 5 && <span className="etiqueta etiqueta-alerta">⚠ {a.ips_30d} IPs em 30 dias</span>}
+                  {/* Cada vez que um aparelho derruba o outro no meio do vídeo. Muitas = conta dividida. */}
+                  {a.trocas_aparelho_30d > 10 && <span className="etiqueta etiqueta-alerta">⚠ {a.trocas_aparelho_30d} trocas de aparelho</span>}
                 </td>
                 <td>
                   {a.matriculas.map((m) => (

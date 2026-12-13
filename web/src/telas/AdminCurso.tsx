@@ -153,6 +153,9 @@ export function AdminCurso({ id }: { id: number }) {
                       {a.titulo}
                     </button>
                     {a.previa && <span className="etiqueta">Grátis</span>}
+                    <span className={`etiqueta ${a.video ? 'etiqueta-ok' : 'etiqueta-apagada'}`} title={a.video ? `Qualidades: ${a.video.qualidades.join('p, ')}p` : 'Sem vídeo'}>
+                      {a.video ? '▶ vídeo' : 'sem vídeo'}
+                    </span>
                     <small>{relogio(a.duracao_seg)}</small>
                     <button className="icone" aria-label="Subir aula" onClick={() => setaAula(mi, ai, -1)}>↑</button>
                     <button className="icone" aria-label="Descer aula" onClick={() => setaAula(mi, ai, 1)}>↓</button>
@@ -266,6 +269,21 @@ function EditarAula({ aula, tentar, fechar }: { aula: AulaAdmin; tentar: (fn: ()
           </button>
         </div>
       </form>
+
+      <h4>Vídeo</h4>
+      {aula.video ? (
+        <p className="dica">
+          Publicado em {new Date(aula.video.publicado_em).toLocaleString('pt-BR')} ({aula.video.qualidades.map((q) => `${q}p`).join(', ')}).
+          Para trocar, publique de novo: o vídeo antigo deixa de funcionar.
+        </p>
+      ) : (
+        <p className="dica">Esta aula ainda não tem vídeo.</p>
+      )}
+      <p className="dica">
+        No seu computador (com ffmpeg instalado), na pasta do projeto:
+        <code className="comando">npm run video:publicar -w api -- --aula {aula.id} "caminho/do/video.mp4"</code>
+        O vídeo é convertido em 360p/720p/1080p, criptografado e enviado. A duração da aula é atualizada sozinha.
+      </p>
 
       <h4>Materiais de apoio</h4>
       <ul className="materiais">

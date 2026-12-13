@@ -1,5 +1,5 @@
 import type {
-  Aluno, Aula, Config, Curso, CursoAdmin, CursoArvore, CursoResumo, Material, ModuloAdmin, AulaAdmin, Sessao, Usuario,
+  Aluno, Aula, Config, Reproducao, Curso, CursoAdmin, CursoArvore, CursoResumo, Material, ModuloAdmin, AulaAdmin, Sessao, Usuario,
 } from './tipos';
 
 /**
@@ -68,9 +68,15 @@ export const api = {
   cursos: () => pedir<CursoResumo[]>('GET', '/cursos'),
   curso: (slug: string) => pedir<Curso>('GET', `/cursos/${slug}`),
   aula: (id: number) => pedir<Aula>('GET', `/aulas/${id}`),
-  salvarProgresso: (id: number, segundos: number) =>
-    pedir<{ segundos: number; concluida: boolean }>('PUT', `/aulas/${id}/progresso`, { segundos }),
   marcarConcluida: (id: number, concluida: boolean) => pedir<void>('PUT', `/aulas/${id}/concluida`, { concluida }),
+
+  // player
+  iniciarReproducao: (aulaId: number) => pedir<Reproducao>('POST', `/aulas/${aulaId}/reproducao`),
+  sinal: (token: string, posicao: number, tocando: boolean) =>
+    pedir<{ ativa: boolean; concluida?: boolean; motivo?: string }>('POST', `/reproducoes/${token}/sinal`, { posicao, tocando }),
+  /** Ao sair da página: keepalive deixa o pedido terminar mesmo com a aba fechando. */
+  encerrarReproducao: (token: string) =>
+    void fetch(`/api/reproducoes/${token}/encerrar`, { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {}),
 
   // criador
   admin: {

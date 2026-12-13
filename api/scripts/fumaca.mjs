@@ -40,8 +40,10 @@ conferir(eu.status === 200 && eu.dados.email === 'aluna@demo.local', 'cookie ide
 
 const curso = await pedir('GET', '/api/cursos/sushi-em-casa');
 const aula = curso.dados.modulos[1].aulas[0];
-const prog = await pedir('PUT', `/api/aulas/${aula.id}/progresso`, { segundos: aula.duracao_seg });
-conferir(prog.status === 200 && prog.dados.concluida, 'progresso a 100% conclui a aula');
+const marcar = await pedir('PUT', `/api/aulas/${aula.id}/concluida`, { concluida: true });
+conferir(marcar.status === 200 && marcar.dados.concluida, 'marcar aula como concluída');
+const semVideo = await pedir('POST', `/api/aulas/${aula.id}/reproducao`);
+conferir(semVideo.status === 404, 'aula sem vídeo não abre o player');
 
 const csrf = await fetch(`${BASE}/api/auth/sair`, { method: 'POST', headers: { cookie, origin: 'https://malicioso.com' } });
 conferir(csrf.status === 403, 'pedido de outro site é recusado (CSRF)');

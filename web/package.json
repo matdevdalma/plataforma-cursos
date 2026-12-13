@@ -15,6 +15,7 @@
     "@zxcvbn-ts/core": "^4.3.0",
     "@zxcvbn-ts/language-common": "^4.2.0",
     "@zxcvbn-ts/language-pt-br": "^4.1.2",
+    "hls.js": "^1.7.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

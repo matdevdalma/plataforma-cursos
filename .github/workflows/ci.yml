@@ -15,6 +15,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: ffmpeg (para o teste de conversão de vídeo)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -56,18 +58,21 @@ jobs:
           CRIAR_DEMO: "1"
           URL_PUBLICA: http://localhost:3333
           CHECAR_SENHAS_VAZADAS: "0"
+          MIDIA_SEGREDO: segredo-apenas-do-ci
         run: |
           node api/dist/servidor.js &
           for i in $(seq 1 30); do curl -sf localhost:3333/api/saude && break; sleep 1; done
           node api/scripts/fumaca.mjs
 
   navegador:
-    # Abre o site num navegador de verdade: cadastro com senha forte, aula, conclusão,
-    # painel do criador e o layout de celular.
+    # Abre o site num navegador de verdade: cadastro com senha forte, aula, player protegido
+    # (vídeo criptografado, marca d'água, outro aparelho), painel do criador e celular.
+    # Usa o Google Chrome do runner: o Chromium do Playwright não toca H.264.
     name: Site no navegador
     runs-on: ubuntu-latest
     env:
       CHECAR_SENHAS_VAZADAS: "0"
+      CANAL: chrome
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,7 +80,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: ffmpeg (gera o vídeo de demonstração)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm run video:demo -w api
       - name: Sobe API (banco em memória) e site, e percorre o fluxo
         run: |
           npm run dev > dev.log 2>&1 &

@@ -6,9 +6,6 @@ import { ErroHttp, naoEncontrado } from '../erros.js';
 import { usuarioDe } from '../seguranca/autenticar.js';
 import * as v from '../validacao.js';
 
-/** Aula conta como concluída quando o aluno passa de 90% do vídeo (ninguém assiste os créditos). */
-export const PERCENTUAL_CONCLUSAO = 0.9;
-
 interface LinhaAula {
   modulo_id: number;
   modulo_titulo: string;
@@ -112,7 +109,7 @@ export function rotasCursos(banco: Banco, op: { agora: () => Date }) {
       return;
     }
 
-    const [{ rows: materiais }, { rows: sequencia }, { rows: prog }, { rows: modulo }] = await Promise.all([
+    const [{ rows: materiais }, { rows: sequencia }, { rows: prog }, { rows: modulo }, { rows: video }] = await Promise.all([
       banco.query('SELECT id, titulo, url FROM materiais WHERE aula_id = $1 ORDER BY id', [aula.id]),
       banco.query<{ id: number }>(
         `SELECT a.id FROM aulas a JOIN modulos m ON m.id = a.modulo_id
@@ -124,6 +121,7 @@ export function rotasCursos(banco: Banco, op: { agora: () => Date }) {
         [usuario.id, aula.id],
       ),
       banco.query<{ titulo: string }>('SELECT titulo FROM modulos WHERE id = $1', [aula.modulo_id]),
+      banco.query('SELECT qualidades, duracao_seg FROM videos WHERE aula_id = $1', [aula.id]),
     ]);
     const i = sequencia.findIndex((s) => s.id === aula.id);
     const { publicado: _, ...dados } = aula;
@@ -135,37 +133,9 @@ export function rotasCursos(banco: Banco, op: { agora: () => Date }) {
       anterior_id: sequencia[i - 1]?.id ?? null,
       proxima_id: sequencia[i + 1]?.id ?? null,
       progresso: prog[0] ?? { segundos: 0, concluida: false },
+      // O progresso de quem tem vídeo vem do player (rotas/player.ts), medido no servidor.
+      video: video[0] ?? null,
     });
-  });
-
-  /**
-   * O player manda "estou no segundo X" a cada poucos segundos.
-   * Fase 2: isso vai passar a ser conferido contra o tempo REAL assistido (heartbeat do player),
-   * para ninguém pular direto para 90% e ganhar pontos sem assistir.
-   */
-  r.put('/aulas/:id/progresso', async (req, res) => {
-    const usuario = usuarioDe(res);
-    const agora = op.agora();
-    const { aula, pode } = await acessoAula(banco, usuario, v.lerId(req.params.id), agora);
-    if (!aula) throw naoEncontrado('Aula');
-    if (!pode) throw new ErroHttp(403, 'Sem acesso a esta aula.');
-
-    let { segundos } = z.object({ segundos: z.number().int().min(0).max(24 * 3600) }).parse(req.body);
-    if (aula.duracao_seg > 0) segundos = Math.min(segundos, aula.duracao_seg);
-    const chegouAoFim = aula.duracao_seg > 0 && segundos >= aula.duracao_seg * PERCENTUAL_CONCLUSAO;
-
-    const { rows } = await banco.query<{ concluida: boolean }>(
-      `INSERT INTO progresso (usuario_id, aula_id, segundos, concluida_em, atualizado_em)
-       VALUES ($1, $2, $3, CASE WHEN $4::boolean THEN $5::timestamptz END, $5)
-       ON CONFLICT (usuario_id, aula_id) DO UPDATE
-          SET segundos = EXCLUDED.segundos,
-              atualizado_em = EXCLUDED.atualizado_em,
-              -- uma vez concluída, continua concluída (voltar o vídeo não "desconclui")
-              concluida_em = coalesce(progresso.concluida_em, EXCLUDED.concluida_em)
-       RETURNING concluida_em IS NOT NULL AS concluida`,
-      [usuario.id, aula.id, segundos, chegouAoFim, agora],
-    );
-    res.json({ segundos, concluida: rows[0]?.concluida ?? false });
   });
 
   /** Botão "marcar como concluída" (ou desmarcar). */

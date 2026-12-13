@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "db:migrar": "tsx src/cli-migrar.ts",
     "db:demo": "tsx src/cli-demo.ts",
-    "admin:novo": "tsx src/cli-admin.ts"
+    "admin:novo": "tsx src/cli-admin.ts",
+    "video:publicar": "tsx src/cli-video.ts",
+    "video:demo": "tsx src/cli-video.ts --demo"
   },
   "dependencies": {
     "@zxcvbn-ts/core": "^4.3.0",

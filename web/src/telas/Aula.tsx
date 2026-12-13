@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ErroApi } from '../api';
 import { useAvisar } from '../componentes/Avisos';
+import { Player } from '../componentes/Player';
 import { relogio } from '../formato';
 import type { Aula as TAula, Curso } from '../tipos';
 import { useCarregar } from '../usar-carregar';
@@ -10,11 +11,13 @@ export function Aula({ id }: { id: number }) {
   const [aula, setAula] = useState<TAula | null>(null);
   const [bloqueio, setBloqueio] = useState<{ erro: string; slug?: string } | null>(null);
   const [aba, setAba] = useState<'sobre' | 'materiais'>('sobre');
+  const [fimVideo, setFimVideo] = useState(false);
 
   useEffect(() => {
     let vivo = true;
     setAula(null);
     setBloqueio(null);
+    setFimVideo(false);
     api
       .aula(id)
       .then((a) => vivo && setAula(a))
@@ -71,13 +74,30 @@ export function Aula({ id }: { id: number }) {
           ← {aula.curso.titulo}
         </a>
 
-        {/* Fase 2: aqui entra o player protegido (HLS criptografado + marca d'água). */}
-        <div className="player-provisorio">
-          <div className="player-brilho" />
-          <span className="player-icone" aria-hidden="true">▶</span>
-          <p>O vídeo desta aula chega com o player protegido (próxima etapa).</p>
-          <small>{relogio(aula.duracao_seg)}</small>
-        </div>
+        {aula.video ? (
+          <Player
+            key={aula.id}
+            aulaId={aula.id}
+            aoConcluir={() => {
+              setAula((a) => (a ? { ...a, progresso: { ...a.progresso, concluida: true } } : a));
+              recarregar();
+              avisar('Aula concluída! 🍣');
+            }}
+            aoTerminar={() => setFimVideo(true)}
+          />
+        ) : (
+          <div className="player-provisorio">
+            <div className="player-brilho" />
+            <span className="player-icone" aria-hidden="true">▶</span>
+            <p>O vídeo desta aula ainda não foi publicado.</p>
+            <small>{relogio(aula.duracao_seg)}</small>
+          </div>
+        )}
+        {fimVideo && aula.proxima_id && (
+          <a className="proxima-faixa" href={`#/aula/${aula.proxima_id}`}>
+            Próxima aula →
+          </a>
+        )}
 
         <div className="aula-cabeca">
           <div>
