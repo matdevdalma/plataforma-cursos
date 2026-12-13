@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { acessoAula } from '../acesso.js';
 import type { Banco } from '../banco.js';
 import { ErroHttp, naoEncontrado } from '../erros.js';
+import { registrarConclusao } from '../pontos.js';
 import { usuarioDe } from '../seguranca/autenticar.js';
 import { hashToken, novoToken } from '../seguranca/tokens.js';
 import * as v from '../validacao.js';
@@ -179,7 +180,7 @@ export function rotasPlayer(banco: Banco, op: { agora: () => Date; armazenamento
     const avanco = pos - rep.posicao_seg;
     const valeu = tocando && avanco > 0 && avanco <= segundosReais * VELOCIDADE_MAX + 2;
 
-    const { rows } = await banco.transacao(async (tx) => {
+    const { concluida, pontos } = await banco.transacao(async (tx) => {
       await tx.query(
         `UPDATE reproducoes SET ultimo_sinal = $2, posicao_seg = $3, assistido_seg = assistido_seg + $4 WHERE id = $1`,
         [rep.id, agora, pos, valeu ? avanco : 0],
@@ -189,17 +190,20 @@ export function rotasPlayer(banco: Banco, op: { agora: () => Date; armazenamento
         [rep.usuario_id, rep.aula_id],
       );
       const concluiu = (total[0]?.assistido ?? 0) >= rep.duracao_seg * ASSISTIDO_PARA_CONCLUIR;
-      return tx.query<{ concluida: boolean }>(
+      const { rows } = await tx.query<{ concluida: boolean; agora_concluiu: boolean }>(
         `INSERT INTO progresso (usuario_id, aula_id, segundos, concluida_em, atualizado_em)
          VALUES ($1, $2, $3, CASE WHEN $4::boolean THEN $5::timestamptz END, $5)
          ON CONFLICT (usuario_id, aula_id) DO UPDATE
             SET segundos = EXCLUDED.segundos, atualizado_em = EXCLUDED.atualizado_em,
                 concluida_em = coalesce(progresso.concluida_em, EXCLUDED.concluida_em)
-         RETURNING concluida_em IS NOT NULL AS concluida`,
+         RETURNING concluida_em IS NOT NULL AS concluida, concluida_em = $5 AS agora_concluiu`,
         [rep.usuario_id, rep.aula_id, pos, concluiu, agora],
       );
+      // Acabou de concluir (85% assistidos de verdade): pontos da aula, do módulo, do curso...
+      const pontos = rows[0]?.agora_concluiu ? await registrarConclusao(tx, rep.usuario_id, rep.aula_id, agora) : 0;
+      return { concluida: rows[0]?.concluida ?? false, pontos };
     });
-    res.json({ ativa: true, concluida: rows[0]?.concluida ?? false });
+    res.json({ ativa: true, concluida, pontos });
   });
 
   r.post('/reproducoes/:token/encerrar', async (req, res) => {

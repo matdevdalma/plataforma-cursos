@@ -16,8 +16,8 @@ Como isso vira produto (um deploy por criador, custos, o que cobrar): [docs/PROD
 | ---- | ----- | ------ |
 | 1 | Contas com senha forte, sessões, cursos → módulos → aulas, progresso, painel do criador | ✅ |
 | 2 | Player protegido: HLS criptografado no Cloudflare R2, link que expira, marca d'água | ✅ |
-| 3 | Comentários, avaliações, comunidade, pontos e ranking | próxima |
-| 4 | Venda pelo Mercado Pago (Pix e cartão), cupons, garantia de 7 dias, certificado | — |
+| 3 | Comentários, avaliações, comunidade, pontos e ranking | ✅ |
+| 4 | Venda pelo Mercado Pago (Pix e cartão), cupons, garantia de 7 dias, certificado | próxima |
 | 5 | Deploy e estudo | — |
 
 ## Destaques da fase 1
@@ -55,7 +55,7 @@ Como isso vira produto (um deploy por criador, custos, o que cobrar): [docs/PROD
 - libera ou revoga acesso pelo e-mail e muda o nome e a cor da plataforma.
 
 **Testes**
-- 53 testes da API, incluindo a conversão real com ffmpeg;
+- 69 testes da API, incluindo a conversão real com ffmpeg;
 - fumaça num PostgreSQL real em modo produção;
 - o site percorrido num navegador de verdade (PC e celular) a cada mudança, no CI: vídeo
   tocando, marca d'água, outro aparelho.
@@ -108,6 +108,49 @@ Como isso vira produto (um deploy por criador, custos, o que cobrar): [docs/PROD
 | Entrar | Aula | Celular |
 | ------ | ---- | ------- |
 | ![Entrar](docs/telas/entrar.png) | ![Aula](docs/telas/aula.png) | ![Celular](docs/telas/celular.png) |
+
+## Destaques da fase 3: comunidade, pontos e ranking
+
+![Ranking com pódio](docs/telas/ranking.png)
+
+**Na aula**
+- comentários em fio (um nível de resposta, como no YouTube), com curtidas;
+- a equipe marca uma resposta como **útil**: a dúvida fica "resolvida" e quem respondeu ganha pontos;
+- **anotações pessoais** que guardam o segundo do vídeo, e clicar no tempo volta até ele;
+- **avaliação da aula** com estrelas, liberada só para quem assistiu pelo menos 30% (medido no servidor).
+
+**Comunidade**
+- feed com categorias (Dúvidas, Resultados, Conversa e Avisos, este só da equipe) e posts fixados;
+- só quem comprou algum curso entra;
+- **foto do resultado**: o navegador reduz a foto antes de enviar, e o servidor aceita só JPEG e
+  **apaga os metadados**, porque foto de celular leva o GPS da casa do aluno;
+- as fotos ficam privadas e saem com link que expira, como o vídeo.
+
+**Moderação**
+- denúncia com motivo; com **3 denúncias** o conteúdo some sozinho até a equipe decidir;
+- remover um conteúdo também tira os pontos que ele rendeu;
+- limite de 5 publicações por minuto contra spam.
+
+**Pontos que não dá para "farmar"**
+- cada ponto é um **evento com referência única** (`UNIQUE (usuário, tipo, ref)`): desmarcar e
+  marcar a aula, ou o mesmo pedido chegando duas vezes, nunca soma de novo;
+- teto diário para comentários; aula com vídeo só conclui assistindo;
+- a equipe não disputa o ranking;
+- rankings **semanal, mensal e geral** saem da soma dos eventos do período, no fuso de Brasília.
+  Não existe "total" guardado que possa desatualizar.
+
+**Níveis e conquistas**
+- 5 níveis (Aprendiz → Shokunin) e 10 conquistas (primeira aula, módulo fechado, 7 dias seguidos,
+  ajudou a turma...);
+- as conquistas são calculadas a partir dos eventos, então mudar uma regra vale também para o passado.
+
+**Prova social**
+- nota e depoimentos na página do curso, de quem concluiu pelo menos 30% das aulas;
+- a moderação pode ocultar um depoimento.
+
+| Comentários na aula | Perfil e conquistas |
+| ------------------- | ------------------- |
+| ![Comentários](docs/telas/comentarios.png) | ![Perfil](docs/telas/perfil.png) |
 
 ## Tecnologias
 
@@ -176,13 +219,16 @@ api/
   migracoes/       SQL das tabelas (aplicado em ordem, uma vez só)
   src/
     seguranca/     senha, força da senha, sessão/cookie, bloqueio de login, CSRF
-    rotas/         auth (conta), cursos (aluno), admin (criador), player (reprodução protegida)
+    rotas/         auth (conta), cursos (aluno), admin (criador), player (reprodução protegida),
+                   comentarios, comunidade (feed + moderação), estudo (anotações, avaliações), ranking
+    pontos.ts      ÚNICA porta para dar pontos: regras, teto diário, níveis e conquistas
+    social.ts      acesso à comunidade, ritmo anti-spam, nome curto do autor, limpeza do JPEG
     video/         ffmpeg → HLS, armazenamento (pasta local / R2), SigV4, playlists
     acesso.ts      a ÚNICA regra de quem pode assistir a cada aula
     demo.ts        curso de sushi de demonstração
   test/            testes com relógio controlado
 web/
   src/telas/       Acesso, Inicio, Curso, Aula, Conta, Admin, AdminCurso
-  src/componentes/ Player, MarcaDagua, Fundo vivo, Capa gerada, Medidor de senha...
+  src/componentes/ Player, MarcaDagua, Comentarios, Social (avatar, estrelas), Fundo vivo, Capa gerada...
   e2e/fluxo.mjs    teste no navegador
 ```

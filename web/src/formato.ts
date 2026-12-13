@@ -22,3 +22,17 @@ export function nomeAparelho(ua: string) {
   const so = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
   return so ? `${nav} no ${so}` : nav;
 }
+
+const relativa = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
+/** "agora", "há 5 min", "há 3 h", "ontem", "há 4 dias"; mais de 30 dias vira data. */
+export function haQuanto(iso: string, agora = Date.now()) {
+  const seg = Math.round((agora - new Date(iso).getTime()) / 1000);
+  if (seg < 60) return 'agora';
+  if (seg < 3600) return relativa.format(-Math.floor(seg / 60), 'minute');
+  if (seg < 86_400) return relativa.format(-Math.floor(seg / 3600), 'hour');
+  if (seg < 30 * 86_400) return relativa.format(-Math.floor(seg / 86_400), 'day');
+  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/** "+10 pontos" para os avisos (nada quando não rendeu pontos). */
+export const maisPontos = (n: number | undefined) => (n ? ` +${n} pontos` : '');

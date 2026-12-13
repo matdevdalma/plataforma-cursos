@@ -1,3 +1,4 @@
+import { Estrelas } from '../componentes/Social';
 import { api } from '../api';
 import { Anel } from '../componentes/Anel';
 import { Capa } from '../componentes/Capa';
@@ -81,6 +82,11 @@ function CartaoCurso({ c, i }: { c: CursoResumo; i: number }) {
       <div className="cartao-corpo">
         <h3>{c.titulo}</h3>
         <p>{c.subtitulo}</p>
+        {c.nota !== null && c.avaliacoes > 0 && (
+          <p className="cartao-nota">
+            <Estrelas valor={c.nota} tamanho={13} /> {c.nota.toLocaleString('pt-BR')} <small>({c.avaliacoes})</small>
+          </p>
+        )}
         <div className="cartao-rodape">
           {c.tem_acesso ? (
             <>

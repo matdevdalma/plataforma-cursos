@@ -41,8 +41,11 @@ export function Topo({ rota }: { rota: string }) {
       </button>
       <nav className={aberto ? 'aberto' : ''}>
         {link('#/', 'Meus cursos', rota === '' || rota === 'curso' || rota === 'aula')}
+        {link('#/comunidade', 'Comunidade', rota === 'comunidade')}
+        {link('#/ranking', 'Ranking', rota === 'ranking')}
+        {usuario.papel !== 'aluno' && link('#/moderacao', 'Moderação', rota === 'moderacao')}
         {usuario.papel === 'admin' && link('#/admin', 'Painel do criador', rota === 'admin')}
-        {link('#/conta', primeiroNome(usuario.nome), rota === 'conta')}
+        {link('#/perfil', primeiroNome(usuario.nome), rota === 'perfil' || rota === 'conta')}
         <button className="link" onClick={() => void sair()}>
           Sair
         </button>

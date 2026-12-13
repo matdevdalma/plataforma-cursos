@@ -1,5 +1,5 @@
 import type Hls from 'hls.js/light';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { api, ErroApi } from '../api';
 import { relogio } from '../formato';
 import type { Reproducao } from '../tipos';
@@ -10,11 +10,18 @@ const INTERVALO_SINAL_MS = 30_000;
 
 type Estado = { tipo: 'carregando' } | { tipo: 'pronto' } | { tipo: 'parado'; mensagem: string; podeRetomar: boolean } | { tipo: 'erro'; mensagem: string };
 
+/** O que a página consegue fazer com o player (as anotações usam: "onde estou?" e "vá para 1:35"). */
+export interface ControlePlayer {
+  tempo(): number;
+  ir(segundo: number): void;
+}
+
 interface Props {
   aulaId: number;
-  /** Chamado quando o SERVIDOR confirma que a aula foi concluída (assistiu 85% de verdade). */
-  aoConcluir: () => void;
+  /** Chamado quando o SERVIDOR confirma que a aula foi concluída (assistiu 85% de verdade), com os pontos ganhos. */
+  aoConcluir: (pontos: number) => void;
   aoTerminar?: () => void;
+  controle?: RefObject<ControlePlayer | null>;
 }
 
 /**
@@ -26,7 +33,7 @@ interface Props {
  *  - soma o tempo REALMENTE assistido e conclui a aula aos 85%;
  *  - responde "inativa" se a conta começou a assistir em outro aparelho.
  */
-export function Player({ aulaId, aoConcluir, aoTerminar }: Props) {
+export function Player({ aulaId, aoConcluir, aoTerminar, controle }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const hls = useRef<Hls | null>(null);
@@ -72,7 +79,7 @@ export function Player({ aulaId, aoConcluir, aoTerminar }: Props) {
       }
       if (res.concluida && !concluiu.current) {
         concluiu.current = true;
-        aoConcluirRef.current();
+        aoConcluirRef.current(res.pontos ?? 0);
       }
     } catch {
       /* sem internet: tenta no próximo sinal */
@@ -141,6 +148,24 @@ export function Player({ aulaId, aoConcluir, aoTerminar }: Props) {
       hls.current = null;
     };
   }, [aulaId, versao, sinal]);
+
+  // ------------------------------------------- controle para a página
+  useEffect(() => {
+    if (!controle) return;
+    controle.current = {
+      tempo: () => Math.floor(video.current?.currentTime ?? 0),
+      ir: (s) => {
+        const v = video.current;
+        if (!v) return;
+        v.currentTime = s;
+        if (v.paused) void v.play().catch(() => {});
+        caixa.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
+    };
+    return () => {
+      controle.current = null;
+    };
+  }, [controle]);
 
   // ------------------------------------------------------ marca d'água
   useEffect(() => {

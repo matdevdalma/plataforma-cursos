@@ -84,11 +84,13 @@ export async function cadastrarDemo(banco: Banco, agora = new Date()) {
     );
     const cursoId = c[0]!.id;
     const aulaIds: number[] = [];
+    const modulos: { id: number; aulas: number }[] = [];
     for (const [i, m] of CURSO.modulos.entries()) {
       const { rows: mod } = await tx.query<{ id: number }>(
         'INSERT INTO modulos (curso_id, titulo, ordem) VALUES ($1, $2, $3) RETURNING id',
         [cursoId, m.titulo, i + 1],
       );
+      modulos.push({ id: mod[0]!.id, aulas: m.aulas.length });
       for (const [j, [titulo, duracao, previa, descricao]] of m.aulas.entries()) {
         const { rows: a } = await tx.query<{ id: number }>(
           `INSERT INTO aulas (modulo_id, titulo, descricao, duracao_seg, previa, ordem)
@@ -121,5 +123,155 @@ export async function cadastrarDemo(banco: Banco, agora = new Date()) {
         [ids.aluno, aulaId, fim ? 300 : 210, fim ? agora : null, new Date(agora.getTime() - (4 - i) * 3600_000)],
       );
     }
+
+    await cadastrarComunidade(tx, agora, cursoId, aulaIds, ids.admin!, ids.aluno!, modulos);
   });
+}
+
+/**
+ * Turma fictícia: alunos com pontos espalhados no tempo (o ranking da semana, do mês e o geral
+ * ficam diferentes), comentários, posts, avaliações e uma denúncia esperando a moderação.
+ * Os alunos fictícios não conseguem entrar (senha desativada).
+ */
+const TURMA = [
+  // nome, aulas concluídas, começou há N dias, intervalo entre aulas (dias)
+  ['Carla Menezes', 11, 26, 2],
+  ['Diego Ramos', 8, 10, 1],
+  ['Fernanda Alves', 6, 5, 0.7],
+  ['Gustavo Pires', 5, 18, 3],
+  ['Helena Costa', 3, 2, 0.5],
+  ['Igor Tavares', 1, 12, 1],
+] as const;
+
+async function cadastrarComunidade(
+  tx: Banco, agora: Date, cursoId: number, aulaIds: number[], chefId: number, anaId: number, modulos: { id: number; aulas: number }[],
+) {
+  const atras = (dias: number) => new Date(agora.getTime() - dias * 86_400_000);
+  const ids: number[] = [];
+  for (const [nome] of TURMA) {
+    const email = `${nome.split(' ')[0]!.toLowerCase()}@turma.demo.local`;
+    const { rows } = await tx.query<{ id: number }>(
+      `INSERT INTO usuarios (nome, email, senha_hash, papel, criado_em) VALUES ($1, $2, 'desativado', 'aluno', $3)
+       ON CONFLICT (email) DO UPDATE SET nome = EXCLUDED.nome RETURNING id`,
+      [nome, email, atras(40)],
+    );
+    ids.push(rows[0]!.id);
+  }
+  const todos = [...ids, anaId];
+  // Recria tudo da turma (rodar o demo de novo não duplica).
+  await tx.query('DELETE FROM posts WHERE usuario_id = ANY($1) OR usuario_id = $2', [todos, chefId]);
+  await tx.query('DELETE FROM pontos_eventos WHERE usuario_id = ANY($1)', [todos]);
+
+  const ponto = (uid: number, tipo: string, ref: string, pontos: number, em: Date) =>
+    tx.query('INSERT INTO pontos_eventos (usuario_id, tipo, ref, pontos, em) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING', [
+      uid, tipo, ref, pontos, em,
+    ]);
+
+  // Progresso + pontos de aula, módulo e curso, na ordem em que teriam acontecido.
+  const progresso = async (uid: number, feitas: number, datas: (i: number) => Date, comPontos = true) => {
+    let fimModulo = 0;
+    for (let i = 0; i < feitas; i++) {
+      const em = datas(i);
+      await tx.query(
+        `INSERT INTO progresso (usuario_id, aula_id, segundos, concluida_em, atualizado_em) VALUES ($1, $2, 300, $3, $3)
+         ON CONFLICT (usuario_id, aula_id) DO NOTHING`,
+        [uid, aulaIds[i], em],
+      );
+      if (!comPontos) continue;
+      await ponto(uid, 'aula', String(aulaIds[i]), 10, em);
+      // Fechou um módulo?
+      let soma = 0;
+      for (const [m, mod] of modulos.entries()) {
+        soma += mod.aulas;
+        if (i + 1 === soma && m >= fimModulo) {
+          await ponto(uid, 'modulo', String(mod.id), 50, em);
+          fimModulo = m + 1;
+        }
+      }
+      if (i + 1 === aulaIds.length) await ponto(uid, 'curso', String(cursoId), 200, em);
+    }
+  };
+  for (const [k, [, feitas, comecou, passo]] of TURMA.entries()) {
+    const uid = ids[k]!;
+    await tx.query(
+      `INSERT INTO matriculas (usuario_id, curso_id, origem, criada_em) VALUES ($1, $2, 'compra', $3) ON CONFLICT DO NOTHING`,
+      [uid, cursoId, atras(comecou + 1)],
+    );
+    await progresso(uid, feitas, (i) => atras(Math.max(0.05, comecou - i * passo)));
+  }
+  await progresso(anaId, 3, () => agora);
+
+  // ---- comentários na aula do arroz
+  const comentario = async (uid: number, texto: string, em: Date, op: { pai?: number; aula?: number; post?: number; util?: boolean } = {}) => {
+    const { rows } = await tx.query<{ id: number }>(
+      `INSERT INTO comentarios (usuario_id, aula_id, post_id, pai_id, texto, criado_em, util_em)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [uid, op.aula ?? null, op.post ?? null, op.pai ?? null, texto, em, op.util ? em : null],
+    );
+    const id = rows[0]!.id;
+    await ponto(uid, 'comentario', `c:${id}`, 2, em);
+    if (op.util) await ponto(uid, 'resposta_util', `c:${id}`, 15, em);
+    return id;
+  };
+  const curtir = async (comentarioId: number, quem: number[]) => {
+    for (const u of quem) await tx.query('INSERT INTO curtidas_comentario VALUES ($1, $2) ON CONFLICT DO NOTHING', [comentarioId, u]);
+  };
+  const [carla, diego, fernanda, gustavo, helena, igor] = ids as [number, number, number, number, number, number];
+  const arroz = aulaIds[1]!;
+
+  const duvida = await comentario(carla, 'Meu arroz sempre fica empapado. É a quantidade de água ou o tempo de descanso?', atras(20), { aula: arroz });
+  await comentario(diego, 'Aqui resolveu usar um pouco menos de água do que o pacote manda e lavar até a água sair clarinha.', atras(19.5), {
+    aula: arroz, pai: duvida, util: true,
+  });
+  const respChef = await comentario(chefId, 'Quase sempre é a lavagem. Lave até a água sair quase transparente e deixe escorrer 30 min antes de cozinhar. 😉', atras(19), {
+    aula: arroz, pai: duvida,
+  });
+  await curtir(respChef, [carla, diego, fernanda]);
+  const elogio = await comentario(fernanda, 'A proporção do vinagre dessa aula salvou meu sábado 🍣', atras(3), { aula: arroz });
+  await curtir(elogio, [gustavo, helena, anaId]);
+  await comentario(helena, 'Dá para fazer com arroz agulhinha ou precisa ser o japonês mesmo?', atras(1), { aula: arroz });
+
+  // ---- feed da comunidade
+  const post = async (uid: number, categoria: string, texto: string, em: Date, fixado = false) => {
+    const { rows } = await tx.query<{ id: number }>(
+      `INSERT INTO posts (usuario_id, categoria, texto, criado_em, fixado_em) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [uid, categoria, texto, em, fixado ? em : null],
+    );
+    const id = rows[0]!.id;
+    await ponto(uid, 'comentario', `p:${id}`, 2, em);
+    return id;
+  };
+  await post(
+    chefId, 'avisos',
+    'Bem-vindos à comunidade! 🍣 Mostrem o primeiro hossomaki na categoria Resultados, tirem dúvidas em Dúvidas e, toda sexta, eu respondo as perguntas mais curtidas.',
+    atras(30), true,
+  );
+  const faca = await post(helena, 'duvidas', 'Alguém indica uma faca boa para começar, até uns R$ 150?', atras(2));
+  await comentario(carla, 'Comprei uma gyuto de aço carbono nessa faixa e estou gostando. Só não pode deixar molhada.', atras(1.8), { post: faca });
+  await comentario(chefId, 'Para começar, qualquer faca bem afiada serve. Vale mais investir numa pedra de afiar (aula 4 do módulo 2).', atras(1.5), { post: faca });
+  const uramaki = await post(gustavo, 'resultados', 'Primeiro uramaki saiu! O gergelim ainda escapou um pouco no corte, mas a família aprovou. 🙌', atras(4));
+  await tx.query('INSERT INTO curtidas_post SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING', [uramaki, [carla, diego, fernanda, anaId, chefId]]);
+  await post(diego, 'conversa', 'Quem mais vai fazer rodízio em casa no fim de semana? Vou testar o hot roll da aula 8.', atras(0.5));
+  const spam = await post(igor, 'conversa', 'Vendo facas importadas com desconto, chama no direct!!!', atras(0.3));
+  for (const [quem, motivo] of [[carla, 'Propaganda'], [fernanda, 'Venda de produto, não tem a ver com o curso']] as const) {
+    await tx.query('INSERT INTO denuncias (usuario_id, post_id, motivo, criada_em) VALUES ($1, $2, $3, $4)', [quem, spam, motivo, atras(0.2)]);
+  }
+
+  // ---- avaliações do curso (com depoimento)
+  const avaliacoes = [
+    [carla, 5, 'Fiz o curso inteiro e hoje faço rodízio para a família todo mês. O módulo do arroz vale o curso sozinho.', 6],
+    [diego, 5, 'Aulas curtas e diretas. Dá para assistir no celular e ir fazendo junto na bancada.', 3],
+    [fernanda, 4, 'Muito bom! Só queria mais receitas de molho.', 1],
+    [gustavo, 5, '', 8],
+  ] as const;
+  for (const [uid, estrelas, depoimento, dias] of avaliacoes) {
+    await tx.query('INSERT INTO avaliacoes_curso (usuario_id, curso_id, estrelas, depoimento, em) VALUES ($1, $2, $3, $4, $5)', [
+      uid, cursoId, estrelas, depoimento, atras(dias),
+    ]);
+    await ponto(uid, 'avaliacao', `c:${cursoId}`, 5, atras(dias));
+  }
+  for (const [uid, estrelas] of [[carla, 5], [diego, 4], [fernanda, 5], [helena, 5]] as const) {
+    await tx.query('INSERT INTO avaliacoes_aula (usuario_id, aula_id, estrelas, em) VALUES ($1, $2, $3, $4)', [uid, arroz, estrelas, atras(2)]);
+  }
+  void igor;
 }

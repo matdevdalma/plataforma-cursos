@@ -1,20 +1,22 @@
-import { useState } from 'react';
-import { api } from '../api';
+import { useState, type FormEvent } from 'react';
+import { api, ErroApi } from '../api';
 import { Anel } from '../componentes/Anel';
+import { useAvisar } from '../componentes/Avisos';
 import { Capa } from '../componentes/Capa';
-import { duracao, relogio, reais } from '../formato';
+import { EscolherEstrelas, Estrelas } from '../componentes/Social';
+import { duracao, haQuanto, maisPontos, relogio, reais } from '../formato';
 import { useSessao } from '../sessao';
 import type { Curso as TCurso } from '../tipos';
 import { useCarregar } from '../usar-carregar';
 
 export function Curso({ slug }: { slug: string }) {
-  const { dados: curso, erro } = useCarregar(() => api.curso(slug), [slug]);
+  const { dados: curso, erro, recarregar } = useCarregar(() => api.curso(slug), [slug]);
   if (erro) return <main className="pagina"><p className="erro">{erro}</p></main>;
   if (!curso) return <main className="pagina"><div className="esqueleto" /></main>;
-  return <CursoConteudo curso={curso} />;
+  return <CursoConteudo curso={curso} recarregar={recarregar} />;
 }
 
-function CursoConteudo({ curso }: { curso: TCurso }) {
+function CursoConteudo({ curso, recarregar }: { curso: TCurso; recarregar: () => void }) {
   const { config } = useSessao();
   const aulas = curso.modulos.flatMap((m) => m.aulas);
   const feitas = aulas.filter((a) => a.concluida).length;
@@ -43,6 +45,11 @@ function CursoConteudo({ curso }: { curso: TCurso }) {
           <p className="curso-sub">{curso.subtitulo}</p>
           <p className="curso-meta">
             {curso.modulos.length} módulos · {aulas.length} aulas · {duracao(total)}
+            {curso.avaliacoes.media !== null && (
+              <a href="#avaliacoes" className="curso-nota" onClick={(e) => { e.preventDefault(); document.getElementById('avaliacoes')?.scrollIntoView({ behavior: 'smooth' }); }}>
+                <Estrelas valor={curso.avaliacoes.media} tamanho={14} /> {curso.avaliacoes.media.toLocaleString('pt-BR')} ({curso.avaliacoes.total})
+              </a>
+            )}
           </p>
           {curso.tem_acesso ? (
             <div className="curso-acoes">
@@ -104,6 +111,100 @@ function CursoConteudo({ curso }: { curso: TCurso }) {
           );
         })}
       </section>
+
+      <AvaliacoesCurso curso={curso} recarregar={recarregar} />
     </main>
+  );
+}
+
+/** Prova social: nota média, depoimentos e (para quem já fez 30%) o formulário de avaliação. */
+function AvaliacoesCurso({ curso, recarregar }: { curso: TCurso; recarregar: () => void }) {
+  const { usuario } = useSessao();
+  const avisar = useAvisar();
+  const a = curso.avaliacoes;
+  const [estrelas, setEstrelas] = useState(a.minha?.estrelas ?? 0);
+  const [depoimento, setDepoimento] = useState(a.minha?.depoimento ?? '');
+  const [editando, setEditando] = useState(!a.minha);
+  const equipe = usuario?.papel !== 'aluno';
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    try {
+      const r = await api.avaliarCurso(curso.slug, estrelas, depoimento.trim());
+      avisar(`Obrigado pela avaliação!${maisPontos(r.pontos)}`);
+      setEditando(false);
+      recarregar();
+    } catch (err) {
+      avisar((err as ErroApi).message, 'erro');
+    }
+  }
+
+  if (a.total === 0 && !a.pode && !curso.tem_acesso) return null;
+  return (
+    <section id="avaliacoes" className="avaliacoes revelar">
+      <div className="avaliacoes-resumo">
+        <h2>O que a turma diz</h2>
+        {a.media !== null ? (
+          <p className="nota-grande">
+            <strong>{a.media.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}</strong>
+            <Estrelas valor={a.media} tamanho={22} />
+            <small>
+              {a.total} {a.total === 1 ? 'avaliação' : 'avaliações'}
+            </small>
+          </p>
+        ) : (
+          <p className="dica">Ainda sem avaliações.</p>
+        )}
+      </div>
+
+      {a.pode && (editando ? (
+        <form className="avaliar-curso" onSubmit={(e) => void enviar(e)}>
+          <p>{a.minha ? 'Editar sua avaliação' : 'Você já fez uma boa parte do curso. O que está achando?'}</p>
+          <EscolherEstrelas valor={estrelas || null} aoEscolher={setEstrelas} />
+          <textarea
+            aria-label="Depoimento (opcional)"
+            placeholder="Conte como o curso ajudou você (opcional, aparece na página do curso)"
+            value={depoimento}
+            maxLength={1000}
+            rows={3}
+            onChange={(e) => setDepoimento(e.target.value)}
+          />
+          <button className="botao botao-cheio" disabled={!estrelas}>
+            Enviar avaliação
+          </button>
+        </form>
+      ) : (
+        <p className="dica">
+          Você deu {a.minha?.estrelas} {a.minha?.estrelas === 1 ? 'estrela' : 'estrelas'}.{' '}
+          <button className="link" onClick={() => setEditando(true)}>Editar</button>
+        </p>
+      ))}
+
+      {!a.pode && !a.minha && curso.tem_acesso && !equipe && (
+        <p className="dica">Conclua 30% das aulas para avaliar o curso.</p>
+      )}
+
+      {a.depoimentos.length > 0 && (
+        <ul className="depoimentos">
+          {a.depoimentos.map((d, i) => (
+            <li key={d.usuario_id} className={`depoimento revelar${d.oculto ? ' oculto' : ''}`} style={{ transitionDelay: `${i * 60}ms` }}>
+              <Estrelas valor={d.estrelas} tamanho={14} />
+              <blockquote>“{d.depoimento}”</blockquote>
+              <footer>
+                <strong>{d.nome}</strong> · {haQuanto(d.em)}
+                {equipe && (
+                  <button
+                    className="acao"
+                    onClick={() => void api.ocultarDepoimento(curso.id, d.usuario_id, !d.oculto).then(recarregar)}
+                  >
+                    {d.oculto ? 'Mostrar' : 'Ocultar'}
+                  </button>
+                )}
+              </footer>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
