@@ -1,0 +1,104 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import helmet from 'helmet';
+import type { Banco } from './banco.js';
+import { correioLog, type Correio } from './email.js';
+import { tratarErro } from './erros.js';
+import { rotasAdmin } from './rotas/admin.js';
+import { rotasAuth } from './rotas/auth.js';
+import { rotasCursos } from './rotas/cursos.js';
+import { exigirLogin, identificar, opcoesCookie } from './seguranca/autenticar.js';
+import { nuncaVazada, type ChecarVazada } from './seguranca/forca-senha.js';
+import { conferirOrigem } from './seguranca/origem.js';
+
+export interface OpcoesApp {
+  /** Relógio injetável: nos testes o "agora" é fixo. */
+  agora?: () => Date;
+  /** true em produção (HTTPS): cookie Secure com prefixo __Host-. */
+  cookieSeguro?: boolean;
+  confiarProxy?: boolean;
+  urlPublica?: string;
+  correio?: Correio;
+  checarVazada?: ChecarVazada;
+  limiteLoginIp?: number;
+  /** Pasta do site já compilado (web/dist). Em produção a API serve o site: uma origem só. */
+  pastaSite?: string;
+}
+
+/**
+ * Monta a API. Recebe o banco e as dependências de fora: o servidor passa o PostgreSQL e o
+ * e-mail de verdade; os testes passam banco em memória, relógio fixo e correio falso.
+ *
+ * Mapa:
+ *   GET  /api/saude
+ *   /api/auth/...    cadastro, login, sair, eu, esqueci/redefinir senha, aparelhos
+ *   /api/...         config, vitrine de cursos, curso, aula, progresso
+ *   /api/admin/...   painel do criador (só admin)
+ */
+export function criarApp(banco: Banco, op: OpcoesApp = {}) {
+  const app = express();
+  const agora = op.agora ?? (() => new Date());
+  const urlPublica = op.urlPublica ?? 'http://localhost:5173';
+
+  // Atrás de um proxy (Render) o IP do cliente vem no X-Forwarded-For. Sem isso o limite
+  // de tentativas contaria todo mundo como um IP só.
+  if (op.confiarProxy) app.set('trust proxy', 1);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // Só scripts do próprio site. Mesmo se alguém conseguir injetar HTML, o script não roda.
+          'script-src': ["'self'"],
+          'img-src': ["'self'", 'data:', 'https:'],
+          'frame-ancestors': ["'none'"], // ninguém coloca a plataforma num iframe (clickjacking)
+        },
+      },
+    }),
+  );
+  app.use(express.json({ limit: '50kb' }));
+  app.use(cookieParser());
+
+  const { nome: nomeCookie } = opcoesCookie(op.cookieSeguro ?? false);
+  const api = express.Router();
+  api.use(conferirOrigem([urlPublica]));
+  api.use(identificar(banco, nomeCookie, agora));
+  // Respostas da API nunca ficam em cache (dados pessoais, progresso).
+  api.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+
+  api.get('/saude', async (_req, res) => {
+    await banco.query('SELECT 1');
+    res.json({ ok: true });
+  });
+  api.use(
+    '/auth',
+    rotasAuth(banco, {
+      agora,
+      cookieSeguro: op.cookieSeguro ?? false,
+      correio: op.correio ?? correioLog,
+      checarVazada: op.checarVazada ?? nuncaVazada,
+      urlPublica,
+      limiteLoginIp: op.limiteLoginIp ?? 30,
+    }),
+  );
+  api.use('/admin', exigirLogin, rotasAdmin(banco, { agora }));
+  api.use(rotasCursos(banco, { agora }));
+  api.use((_req, res) => {
+    res.status(404).json({ erro: 'Rota não encontrada' });
+  });
+  app.use('/api', api);
+
+  // Site (React já compilado). As rotas do site usam # (ex.: /#/aula/3), então basta o index.html.
+  const pasta = op.pastaSite ?? fileURLToPath(new URL('../../web/dist/', import.meta.url));
+  if (existsSync(pasta)) {
+    app.use(express.static(pasta, { index: 'index.html', maxAge: '1h' }));
+  }
+
+  app.use(tratarErro);
+  return app;
+}

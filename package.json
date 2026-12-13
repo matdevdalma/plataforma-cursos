@@ -1,0 +1,23 @@
+{
+  "name": "plataforma-cursos",
+  "private": true,
+  "description": "Plataforma de cursos online estilo Hotmart: área de membros, player protegido, comunidade e ranking. API (Node + Express + PostgreSQL) e site (React + TypeScript).",
+  "workspaces": [
+    "api",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w api\" \"npm run dev -w web\"",
+    "db:migrar": "npm run db:migrar -w api",
+    "test": "npm test -w api",
+    "typecheck": "npm run typecheck --workspaces",
+    "build": "npm run build --workspaces",
+    "start": "npm start -w api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
