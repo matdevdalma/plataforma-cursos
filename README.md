@@ -17,8 +17,8 @@ Como isso vira produto (um deploy por criador, custos, o que cobrar): [docs/PROD
 | 1 | Contas com senha forte, sessões, cursos → módulos → aulas, progresso, painel do criador | ✅ |
 | 2 | Player protegido: HLS criptografado no Cloudflare R2, link que expira, marca d'água | ✅ |
 | 3 | Comentários, avaliações, comunidade, pontos e ranking | ✅ |
-| 4 | Venda pelo Mercado Pago (Pix e cartão), cupons, garantia de 7 dias, certificado | próxima |
-| 5 | Deploy e estudo | — |
+| 4 | Venda (Mercado Pago, ou checkout simulado sem credenciais), cupons, garantia, certificado, quiz, drip, painel, LGPD | ✅ |
+| 5 | Deploy e estudo | próxima |
 
 ## Destaques da fase 1
 
@@ -152,6 +152,60 @@ Como isso vira produto (um deploy por criador, custos, o que cobrar): [docs/PROD
 | ------------------- | ------------------- |
 | ![Comentários](docs/telas/comentarios.png) | ![Perfil](docs/telas/perfil.png) |
 
+## Destaques da fase 4: venda e extras
+
+![Página de vendas](docs/telas/vendas.png)
+
+**Vender sem conta no Mercado Pago (ainda)**
+- a venda funciona inteira **sem credenciais**: no modo `simulado` o botão "Pagar" abre um checkout
+  de teste no próprio site (Pix aprovado, cartão aprovado, cartão recusado);
+- o resultado passa pelo **mesmo caminho** do pagamento real (consulta o pagamento → confere o valor →
+  libera ou revoga), então ligar o Mercado Pago depois é só trocar as variáveis (veja abaixo);
+- em produção o simulado é **recusado** na subida do servidor (qualquer um "compraria" clicando), a
+  não ser que `PAGAMENTO_SIMULADO_EM_PRODUCAO=1` diga que é uma vitrine de demonstração.
+
+**Pagamento à prova de golpe**
+- o aviso do Mercado Pago (webhook) tem a **assinatura conferida** (HMAC-SHA256 do `x-signature`, com
+  tolerância de 15 min contra reenvio antigo);
+- o corpo do aviso **nunca** é usado: a API busca o pagamento no Mercado Pago pelo id;
+- pagou **valor diferente** do pedido (cupom forjado, por exemplo)? O acesso não é liberado;
+- aviso repetido não faz nada duas vezes (pedido trancado com `FOR UPDATE`, id do pagamento `UNIQUE`);
+- **estorno ou chargeback revoga** exatamente a matrícula daquele pedido.
+
+**Compra**
+- página de vendas com módulos, depoimentos, garantia e perguntas frequentes; link com cupom pronto
+  para a bio: `#/comprar/sushi-em-casa/SUSHI10`;
+- quem compra sem conta recebe a conta criada e um e-mail com link para criar a senha;
+- **garantia** (7 dias, o mínimo do CDC art. 49; o criador pode aumentar) com reembolso em
+  *Minha conta → Minhas compras*, sem falar com ninguém;
+- **cupons** percentuais ou em reais, por curso, com validade e limite de usos; 100% libera sem pagamento.
+
+**Extras do curso**
+- **certificado em PDF** gerado na própria API (sem biblioteca), liberado ao concluir todas as aulas,
+  com código verificável publicamente em `#/certificado/CODIGO`;
+- **quiz** no fim do módulo: o gabarito só sai depois de responder, 70% para passar, 30 pontos uma vez,
+  uma tentativa a cada 20 s contra chute;
+- **liberação programada** (drip): o módulo abre N dias depois da compra, conferido no servidor (aula,
+  comentários e quiz);
+- **acesso por tempo**: vitalício ou N dias a partir da compra.
+
+**Painel do criador**
+- receita, alunos ativos, moderação pendente e dúvidas sem resposta da equipe;
+- **retenção por aula**: quantos % concluíram cada aula, marcando onde a turma despenca;
+- vendas por dia, ticket médio, taxa de reembolso, métodos de pagamento e reembolso com um clique;
+- alertas de conta compartilhada e de chargeback.
+
+**LGPD**
+- termos de uso e política de privacidade (o texto usa os dados do criador);
+- **baixar meus dados** (JSON com tudo) e **excluir a conta** (pede a senha; apaga anotações, pontos,
+  progresso, avaliações e certificado, anonimiza comentários e posts; os pedidos ficam sem ligação com
+  a conta, como pede a lei fiscal). As fotos já enviadas continuam no armazenamento, sem link para elas.
+- os textos são um ponto de partida: para vender de verdade, vale a revisão de um advogado.
+
+| Checkout | Painel de vendas |
+| -------- | ---------------- |
+| ![Checkout](docs/telas/checkout.png) | ![Vendas](docs/telas/painel-vendas.png) |
+
 ## Tecnologias
 
 | Parte  | Stack |
@@ -175,7 +229,8 @@ Abra http://localhost:5173 e use uma destas contas:
 | Criador | `chef@demo.local` | `Hashi-Nori-Wasabi-27` |
 | Aluna | `aluna@demo.local` | `Arroz-Kombu-Gengibre-9` |
 
-Contas só de demonstração. O "esqueci a senha" mostra o e-mail no terminal.
+Contas só de demonstração. O "esqueci a senha" e o e-mail de acesso da compra aparecem no terminal.
+Para testar a venda: http://localhost:5173/#/comprar/sushi-em-casa/SUSHI10 (checkout simulado).
 
 ```bash
 npm test                          # testes da API
@@ -212,6 +267,21 @@ nova com chave nova, então trocar o vídeo invalida o antigo.
    [{ "AllowedOrigins": ["https://SEU-SITE"], "AllowedMethods": ["GET"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
    ```
 
+## Mercado Pago (ligar a venda de verdade)
+
+Sem estas variáveis o site usa o checkout simulado. Para ligar:
+
+1. Em [mercadopago.com.br/developers](https://www.mercadopago.com.br/developers/panel/app), crie uma
+   aplicação (*Checkout Pro*). Comece pelas **credenciais de teste** e troque pelas de produção depois.
+2. Copie o **Access Token** para `MP_ACCESS_TOKEN`.
+3. Em *Webhooks*, cadastre `https://SEU-SITE/api/pagamentos/aviso/mercadopago` com o evento
+   **Pagamentos** e copie a **assinatura secreta** para `MP_WEBHOOK_SEGREDO`.
+4. `PAGAMENTO_MODO=mercadopago` e apague `PAGAMENTO_SIMULADO_EM_PRODUCAO`.
+5. Faça uma compra de teste com os [cartões de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/additional-content/your-integrations/test/cards)
+   e confira o pedido em *Painel do criador → Vendas*.
+
+As duas chaves são **secretas**: só no servidor (variáveis do Render), nunca no site nem no Git.
+
 ## Estrutura
 
 ```
@@ -220,7 +290,11 @@ api/
   src/
     seguranca/     senha, força da senha, sessão/cookie, bloqueio de login, CSRF
     rotas/         auth (conta), cursos (aluno), admin (criador), player (reprodução protegida),
-                   comentarios, comunidade (feed + moderação), estudo (anotações, avaliações), ranking
+                   comentarios, comunidade (feed + moderação), estudo (anotações, avaliações), ranking,
+                   vendas (checkout, aviso do MP, garantia), admin-vendas (painel, cupons, quiz),
+                   certificados, quiz, privacidade (LGPD)
+    pagamento/     provedor (interface), mercadopago (REST + assinatura), simulado, pedidos (liberar/revogar)
+    certificado/   gerador de PDF escrito à mão (fontes padrão, sem dependência)
     pontos.ts      ÚNICA porta para dar pontos: regras, teto diário, níveis e conquistas
     social.ts      acesso à comunidade, ritmo anti-spam, nome curto do autor, limpeza do JPEG
     video/         ffmpeg → HLS, armazenamento (pasta local / R2), SigV4, playlists
@@ -228,7 +302,8 @@ api/
     demo.ts        curso de sushi de demonstração
   test/            testes com relógio controlado
 web/
-  src/telas/       Acesso, Inicio, Curso, Aula, Conta, Admin, AdminCurso
+  src/telas/       Acesso, Inicio, Curso, Aula, Conta, Admin, AdminCurso, Vendas (página, obrigado,
+                   checkout simulado), Quiz, Certificado, Legal, AdminVendas
   src/componentes/ Player, MarcaDagua, Comentarios, Social (avatar, estrelas), Fundo vivo, Capa gerada...
   e2e/fluxo.mjs    teste no navegador
 ```

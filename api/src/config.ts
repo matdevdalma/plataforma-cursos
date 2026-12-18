@@ -42,6 +42,18 @@ export const config = {
     chaveId: process.env.R2_CHAVE_ID ?? '',
     segredo: process.env.R2_CHAVE_SEGREDO ?? '',
   },
+  /**
+   * Pagamento: "simulado" (checkout de teste dentro do site, sem credenciais) ou "mercadopago".
+   * Em produção o padrão é "mercadopago" e o simulado é recusado (qualquer um "pagaria" clicando),
+   * a não ser com PAGAMENTO_SIMULADO_EM_PRODUCAO=1: só para o CI e para uma vitrine de demonstração
+   * (site de portfólio, sem venda de verdade).
+   */
+  pagamentoModo: process.env.PAGAMENTO_MODO ?? (process.env.NODE_ENV === 'production' ? 'mercadopago' : 'simulado'),
+  simuladoEmProducao: process.env.PAGAMENTO_SIMULADO_EM_PRODUCAO === '1',
+  /** Mercado Pago → Suas integrações → Credenciais de produção (ou de teste) → Access Token. SECRETO. */
+  mpAccessToken: process.env.MP_ACCESS_TOKEN ?? '',
+  /** Mercado Pago → Webhooks → "Assinatura secreta". Confere que o aviso veio mesmo do MP. */
+  mpSegredoAviso: process.env.MP_WEBHOOK_SEGREDO ?? '',
   /** 0 desliga a consulta de senhas vazadas (ex.: servidor sem internet). */
   checarVazadas: process.env.CHECAR_SENHAS_VAZADAS !== '0',
 };

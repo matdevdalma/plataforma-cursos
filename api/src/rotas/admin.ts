@@ -14,9 +14,14 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
   const r = Router();
   r.use(exigirPapel('admin'));
 
-  /** Monta "SET a = $2, b = $3" só com os campos enviados (PATCH parcial). Nomes vêm do zod, nunca do cliente. */
-  async function atualizar(tabela: string, id: number, campos: Record<string, unknown>) {
-    const chaves = Object.keys(campos).filter((k) => campos[k] !== undefined);
+  /**
+   * Monta "SET a = $2, b = $3" só com os campos enviados (PATCH parcial). Nomes vêm do zod, nunca do cliente.
+   * "enviados" = o corpo do pedido: o zod 4 preenche os valores padrão mesmo no .partial(), e sem esse
+   * filtro um PATCH só com o título despublicaria o curso (publicado volta ao padrão false).
+   */
+  async function atualizar(tabela: string, id: number, campos: Record<string, unknown>, enviados?: unknown) {
+    const veio = (k: string) => enviados === undefined || (typeof enviados === 'object' && enviados !== null && k in enviados);
+    const chaves = Object.keys(campos).filter((k) => campos[k] !== undefined && veio(k));
     if (chaves.length === 0) throw new ErroHttp(400, 'Nada para alterar.');
     const set = chaves.map((k, i) => `${k} = $${i + 2}`).join(', ');
     const { rows } = await banco.query(`UPDATE ${tabela} SET ${set} WHERE id = $1 RETURNING *`, [
@@ -35,9 +40,10 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
     instagram: z.string().trim().max(40),
     cor_primaria: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor no formato #RRGGBB'),
     cadastro_aberto: z.boolean(),
+    garantia_dias: z.number().int().min(7, 'A garantia mínima por lei é de 7 dias').max(60),
   });
   r.patch('/config', async (req, res) => {
-    res.json(await atualizar('config', 1, esquemaConfig.partial().parse(req.body)));
+    res.json(await atualizar('config', 1, esquemaConfig.partial().parse(req.body), req.body));
   });
 
   // ================================================================ cursos
@@ -49,6 +55,7 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
     capa_url: v.url.nullable().default(null),
     preco_centavos: z.number().int().min(0).max(100_000_00).default(0),
     publicado: z.boolean().default(false),
+    acesso_dias: z.number().int().min(1).max(3650).nullable().default(null),
   });
 
   r.get('/cursos', async (_req, res) => {
@@ -74,7 +81,7 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
 
   r.patch('/cursos/:id', async (req, res) => {
     const campos = esquemaCurso.partial().parse(req.body);
-    res.json(await atualizar('cursos', v.lerId(req.params.id), campos));
+    res.json(await atualizar('cursos', v.lerId(req.params.id), campos, req.body));
   });
 
   r.delete('/cursos/:id', async (req, res) => {
@@ -95,7 +102,9 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
     const { rows: cursos } = await banco.query('SELECT * FROM cursos WHERE id = $1', [id]);
     if (!cursos[0]) throw naoEncontrado('Curso');
     const { rows: modulos } = await banco.query<{ id: number }>(
-      'SELECT id, titulo, ordem FROM modulos WHERE curso_id = $1 ORDER BY ordem, id',
+      `SELECT id, titulo, ordem, liberar_apos_dias,
+              (SELECT count(*)::int FROM perguntas q WHERE q.modulo_id = modulos.id) AS perguntas
+         FROM modulos WHERE curso_id = $1 ORDER BY ordem, id`,
       [id],
     );
     const { rows: aulas } = await banco.query<{ id: number; modulo_id: number }>(
@@ -154,7 +163,10 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
   });
 
   // =============================================================== módulos
-  const esquemaModulo = z.object({ titulo: z.string().trim().min(2).max(120) });
+  const esquemaModulo = z.object({
+    titulo: z.string().trim().min(2).max(120),
+    liberar_apos_dias: z.number().int().min(0).max(3650).default(0),
+  });
 
   r.post('/cursos/:id/modulos', async (req, res) => {
     const cursoId = v.lerId(req.params.id);
@@ -168,7 +180,7 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
   });
 
   r.patch('/modulos/:id', async (req, res) => {
-    res.json(await atualizar('modulos', v.lerId(req.params.id), esquemaModulo.partial().parse(req.body)));
+    res.json(await atualizar('modulos', v.lerId(req.params.id), esquemaModulo.partial().parse(req.body), req.body));
   });
 
   r.delete('/modulos/:id', async (req, res) => {
@@ -196,7 +208,7 @@ export function rotasAdmin(banco: Banco, op: { agora: () => Date }) {
   });
 
   r.patch('/aulas/:id', async (req, res) => {
-    res.json(await atualizar('aulas', v.lerId(req.params.id), esquemaAula.partial().parse(req.body)));
+    res.json(await atualizar('aulas', v.lerId(req.params.id), esquemaAula.partial().parse(req.body), req.body));
   });
 
   r.delete('/aulas/:id', async (req, res) => {

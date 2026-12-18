@@ -13,6 +13,7 @@ const NOMES_PONTOS: Record<string, string> = {
   resultado: 'Foto de resultado',
   resposta_util: 'Resposta marcada como útil',
   avaliacao: 'Avaliação',
+  quiz: 'Quiz do módulo',
 };
 
 /** Perfil: nível (com quanto falta para o próximo), posição no ranking geral e conquistas. */

@@ -14,6 +14,7 @@ export const REGRAS = {
   resultado: 20, //       post com foto na categoria "Resultados"
   resposta_util: 15, //   a equipe marcou sua resposta como útil
   avaliacao: 5, //        avaliou uma aula ou o curso
+  quiz: 30, //            passou no quiz do módulo (70% de acertos)
 } as const;
 export type TipoPonto = keyof typeof REGRAS;
 
@@ -167,6 +168,7 @@ const CONQUISTAS = [
   { id: 'participativo', emoji: '🗣️', nome: 'Participativo', descricao: 'Fez 25 comentários.', confere: (c: Contas) => c.comentario >= 25 },
   { id: 'ajudou', emoji: '🤝', nome: 'Ajudou a turma', descricao: 'Teve uma resposta marcada como útil.', confere: (c: Contas) => c.resposta_util >= 1 },
   { id: 'resultado', emoji: '📸', nome: 'Mostrou o resultado', descricao: 'Postou a foto do que fez.', confere: (c: Contas) => c.resultado >= 1 },
+  { id: 'quiz', emoji: '🧠', nome: 'Mandou bem no quiz', descricao: 'Passou no quiz de um módulo.', confere: (c: Contas) => c.quiz >= 1 },
   { id: 'avaliador', emoji: '⭐', nome: 'Deu sua opinião', descricao: 'Avaliou uma aula ou o curso.', confere: (c: Contas) => c.avaliacao >= 1 },
 ] as const;
 

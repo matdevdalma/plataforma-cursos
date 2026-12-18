@@ -4,7 +4,7 @@ import { useAvisar } from '../componentes/Avisos';
 import { Campo } from '../componentes/Campo';
 import { relogio } from '../formato';
 import { ir } from '../rota';
-import type { AulaAdmin, CursoArvore } from '../tipos';
+import type { AulaAdmin, CursoArvore, ModuloAdmin, PerguntaAdmin } from '../tipos';
 
 type Arrasto = { tipo: 'aula'; id: number } | { tipo: 'modulo'; id: number } | null;
 
@@ -24,6 +24,7 @@ export function AdminCurso({ id }: { id: number }) {
   const [arrasto, setArrasto] = useState<Arrasto>(null);
   const [editando, setEditando] = useState<number | null>(null);
   const [novoModulo, setNovoModulo] = useState('');
+  const [quizAberto, setQuizAberto] = useState<number | null>(null);
 
   const carregar = () => api.admin.curso(id).then(setCurso).catch((e: Error) => avisar(e.message, 'erro'));
   useEffect(() => {
@@ -95,7 +96,7 @@ export function AdminCurso({ id }: { id: number }) {
 
   return (
     <main className="pagina">
-      <a href="#/admin" className="voltar">← Cursos</a>
+      <a href="#/admin/cursos" className="voltar">← Cursos</a>
       <DadosCurso curso={curso} aoSalvar={(c) => tentar(() => api.admin.salvarCurso(curso.id, c), 'Curso salvo.')} />
 
       <h2 className="titulo-secao">Módulos e aulas</h2>
@@ -121,10 +122,29 @@ export function AdminCurso({ id }: { id: number }) {
                 className="titulo-editavel"
                 defaultValue={m.titulo}
                 aria-label="Título do módulo"
-                onBlur={(e) => e.target.value !== m.titulo && void tentar(() => api.admin.salvarModulo(m.id, e.target.value), 'Módulo renomeado.')}
+                onBlur={(e) => e.target.value !== m.titulo && void tentar(() => api.admin.salvarModulo(m.id, { titulo: e.target.value }), 'Módulo renomeado.')}
               />
               <button className="icone" aria-label="Subir módulo" disabled={mi === 0} onClick={() => moverModulo(m.id, curso.modulos[mi - 1]!.id)}>↑</button>
               <button className="icone" aria-label="Descer módulo" disabled={mi === curso.modulos.length - 1} onClick={() => moverModulo(m.id, curso.modulos[mi + 2]?.id ?? null)}>↓</button>
+              <label className="modulo-drip" title="Liberação programada: o módulo abre N dias depois da compra (0 = já liberado)">
+                <span>abre após</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={3650}
+                  defaultValue={m.liberar_apos_dias}
+                  aria-label={`Dias para liberar o módulo ${m.titulo}`}
+                  onBlur={(e) => {
+                    const dias = Math.max(0, Math.min(3650, Number(e.target.value) || 0));
+                    if (dias !== m.liberar_apos_dias)
+                      void tentar(() => api.admin.salvarModulo(m.id, { liberar_apos_dias: dias }), dias ? `Módulo abre ${dias} dias após a compra.` : 'Módulo liberado desde a compra.');
+                  }}
+                />
+                <span>dias</span>
+              </label>
+              <button className={`botao botao-pequeno${m.perguntas ? ' botao-feito' : ''}`} aria-expanded={quizAberto === m.id} onClick={() => setQuizAberto(quizAberto === m.id ? null : m.id)}>
+                🧠 Quiz{m.perguntas ? ` (${m.perguntas})` : ''}
+              </button>
               <button
                 className="icone perigo"
                 aria-label="Apagar módulo"
@@ -133,6 +153,7 @@ export function AdminCurso({ id }: { id: number }) {
                 ✕
               </button>
             </header>
+            {quizAberto === m.id && <EditorQuiz modulo={m} aoSalvar={() => { setQuizAberto(null); void carregar(); }} />}
             <ol>
               {m.aulas.map((a, ai) => (
                 <li
@@ -183,7 +204,7 @@ export function AdminCurso({ id }: { id: number }) {
       <section className="zona-perigo">
         <button
           className="botao perigo"
-          onClick={() => confirm('Apagar o curso inteiro? Não dá para desfazer.') && void api.admin.apagarCurso(curso.id).then(() => ir('/admin'), (e: Error) => avisar(e.message, 'erro'))}
+          onClick={() => confirm('Apagar o curso inteiro? Não dá para desfazer.') && void api.admin.apagarCurso(curso.id).then(() => ir('/admin/cursos'), (e: Error) => avisar(e.message, 'erro'))}
         >
           Apagar curso
         </button>
@@ -208,6 +229,7 @@ function DadosCurso({ curso, aoSalvar }: { curso: CursoArvore; aoSalvar: (c: Par
       capa_url: c.capa_url || null,
       publicado: c.publicado,
       preco_centavos: Math.round(Number(preco.replace(/\./g, '').replace(',', '.')) * 100) || 0,
+      acesso_dias: c.acesso_dias || null,
     });
   }
 
@@ -217,6 +239,13 @@ function DadosCurso({ curso, aoSalvar }: { curso: CursoArvore; aoSalvar: (c: Par
       <Campo rotulo="Endereço (slug)" required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={c.slug} onChange={(e) => mudar('slug', e.target.value)} />
       <Campo rotulo="Subtítulo" value={c.subtitulo} onChange={(e) => mudar('subtitulo', e.target.value)} />
       <Campo rotulo="Preço (R$)" inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />
+      <Campo
+        rotulo="Acesso por quantos dias (vazio = vitalício)"
+        type="number"
+        min={1}
+        value={c.acesso_dias ?? ''}
+        onChange={(e) => mudar('acesso_dias', e.target.value ? Number(e.target.value) : null)}
+      />
       <Campo rotulo="Link da capa (opcional)" type="url" value={c.capa_url ?? ''} onChange={(e) => mudar('capa_url', e.target.value)} />
       <div className="campo campo-largo">
         <label htmlFor="desc-curso">Descrição</label>
@@ -226,6 +255,12 @@ function DadosCurso({ curso, aoSalvar }: { curso: CursoArvore; aoSalvar: (c: Par
         <input type="checkbox" checked={c.publicado} onChange={(e) => mudar('publicado', e.target.checked)} />
         <span>Publicado (aparece para os alunos)</span>
       </label>
+      {curso.publicado && (
+        <p className="dica campo-largo">
+          Página de vendas: <a href={`#/comprar/${curso.slug}`}>{`${location.origin}/#/comprar/${curso.slug}`}</a> (para um cupom já aplicado, acrescente
+          /CUPOM no fim).
+        </p>
+      )}
       <button className="botao botao-cheio">Salvar curso</button>
     </form>
   );
@@ -320,6 +355,96 @@ function NovaAula({ aoCriar }: { aoCriar: (titulo: string) => Promise<void> }) {
       }}
     >
       <input placeholder="+ Nova aula neste módulo" aria-label="Título da nova aula" minLength={2} required value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+    </form>
+  );
+}
+
+const perguntaVazia = (): PerguntaAdmin => ({ enunciado: '', opcoes: ['', ''], correta: 0, explicacao: '' });
+
+/** Quiz do fim do módulo: 2 a 5 opções por pergunta; a certa é marcada no círculo. Salvar troca a lista inteira. */
+function EditorQuiz({ modulo, aoSalvar }: { modulo: ModuloAdmin; aoSalvar: () => void }) {
+  const avisar = useAvisar();
+  const [perguntas, setPerguntas] = useState<PerguntaAdmin[] | null>(null);
+  useEffect(() => {
+    api.admin.quiz(modulo.id).then((l) => setPerguntas(l.length ? l : [perguntaVazia()]), (e: Error) => avisar(e.message, 'erro'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modulo.id]);
+  if (!perguntas) return <div className="esqueleto" />;
+
+  const mudar = (i: number, p: Partial<PerguntaAdmin>) => setPerguntas(perguntas.map((x, j) => (j === i ? { ...x, ...p } : x)));
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    const limpas = perguntas!
+      .filter((p) => p.enunciado.trim())
+      .map((p) => ({ ...p, opcoes: p.opcoes.map((o) => o.trim()) }));
+    try {
+      const r = await api.admin.salvarQuiz(modulo.id, limpas);
+      avisar(r.perguntas ? `Quiz salvo com ${r.perguntas} perguntas.` : 'Quiz removido.');
+      aoSalvar();
+    } catch (err) {
+      avisar((err as Error).message, 'erro');
+    }
+  }
+
+  return (
+    <form className="editor-quiz" onSubmit={(e) => void salvar(e)}>
+      <p className="dica">O aluno passa acertando 70% e ganha 30 pontos (uma vez). Pergunta sem enunciado é descartada.</p>
+      {perguntas.map((p, i) => (
+        <fieldset key={i} className="editor-pergunta">
+          <legend>Pergunta {i + 1}</legend>
+          <Campo rotulo="Enunciado" value={p.enunciado} maxLength={500} onChange={(e) => mudar(i, { enunciado: e.target.value })} />
+          {p.opcoes.map((o, j) => (
+            <div key={j} className="editor-opcao">
+              <input
+                type="radio"
+                name={`certa-${modulo.id}-${i}`}
+                checked={p.correta === j}
+                onChange={() => mudar(i, { correta: j })}
+                aria-label={`Opção ${j + 1} é a certa`}
+              />
+              <input
+                value={o}
+                required={!!p.enunciado.trim()}
+                maxLength={200}
+                placeholder={`Opção ${j + 1}`}
+                aria-label={`Opção ${j + 1}`}
+                onChange={(e) => mudar(i, { opcoes: p.opcoes.map((x, k) => (k === j ? e.target.value : x)) })}
+              />
+              {p.opcoes.length > 2 && (
+                <button
+                  type="button"
+                  className="icone"
+                  aria-label={`Tirar opção ${j + 1}`}
+                  onClick={() =>
+                    mudar(i, {
+                      opcoes: p.opcoes.filter((_, k) => k !== j),
+                      correta: p.correta === j ? 0 : p.correta > j ? p.correta - 1 : p.correta,
+                    })
+                  }
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          ))}
+          {p.opcoes.length < 5 && (
+            <button type="button" className="link" onClick={() => mudar(i, { opcoes: [...p.opcoes, ''] })}>
+              + opção
+            </button>
+          )}
+          <Campo rotulo="Explicação (aparece depois de responder)" value={p.explicacao} maxLength={1000} onChange={(e) => mudar(i, { explicacao: e.target.value })} />
+          <button type="button" className="link perigo" onClick={() => setPerguntas(perguntas.filter((_, j) => j !== i))}>
+            Apagar pergunta
+          </button>
+        </fieldset>
+      ))}
+      <div className="linha">
+        <button type="button" className="botao" onClick={() => setPerguntas([...perguntas, perguntaVazia()])}>
+          + Pergunta
+        </button>
+        <button className="botao botao-cheio">Salvar quiz</button>
+      </div>
     </form>
   );
 }

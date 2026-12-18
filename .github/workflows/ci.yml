@@ -59,6 +59,9 @@ jobs:
           URL_PUBLICA: http://localhost:3333
           CHECAR_SENHAS_VAZADAS: "0"
           MIDIA_SEGREDO: segredo-apenas-do-ci
+          # O CI não tem credenciais do Mercado Pago: usa o checkout simulado (liberado só aqui).
+          PAGAMENTO_MODO: simulado
+          PAGAMENTO_SIMULADO_EM_PRODUCAO: "1"
         run: |
           node api/dist/servidor.js &
           for i in $(seq 1 30); do curl -sf localhost:3333/api/saude && break; sleep 1; done

@@ -116,6 +116,9 @@ export function Cadastro() {
           extra={<MedidorSenha senha={senha} dadosPessoais={[nome, email]} />}
         />
         <Campo rotulo="Repita a senha" type="password" autoComplete="new-password" required value={confirma} onChange={(e) => setConfirma(e.target.value)} />
+        <p className="dica">
+          Ao criar a conta você aceita os <a href="#/termos">termos de uso</a> e a <a href="#/privacidade">política de privacidade</a>.
+        </p>
         <MensagemErro erro={erro} />
         <button className="botao botao-cheio" disabled={enviando}>
           {enviando ? 'Criando…' : 'Criar conta'}

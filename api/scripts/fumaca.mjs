@@ -58,6 +58,32 @@ conferir(ranking.status === 200 && ranking.dados.eu?.pontos > 0, 'ranking da sem
 const perfil = await pedir('GET', '/api/perfil');
 conferir(perfil.status === 200 && perfil.dados.conquistas.some((c) => c.id === 'conversa' && c.obtida), 'perfil com conquistas');
 
+// Fase 4: venda pelo checkout simulado (o CI não tem credenciais do Mercado Pago)
+const venda = await pedir('GET', '/api/vendas/temakeria-em-casa');
+conferir(venda.status === 200 && venda.dados.preco_centavos > 0, 'página de vendas aberta');
+const semAceite = await pedir('POST', '/api/checkout', { curso: 'temakeria-em-casa' });
+conferir(semAceite.status === 400, 'checkout sem aceitar os termos é recusado');
+const checkout = await pedir('POST', '/api/checkout', { curso: 'temakeria-em-casa', aceite: true });
+conferir(checkout.status === 201 && checkout.dados.url.includes('/#/pagamento-simulado/'), 'checkout cria o pedido');
+const pago = await pedir('POST', `/api/pagamentos/simulado/${checkout.dados.codigo}`, { resultado: 'pix' });
+conferir(pago.status === 200, 'pagamento simulado (Pix) processado');
+const pedido = await pedir('GET', `/api/pedidos/${checkout.dados.codigo}`);
+conferir(pedido.dados.status === 'aprovado' && pedido.dados.email.includes('•••'), 'pedido aprovado, e-mail mascarado');
+const compras = await pedir('GET', '/api/meus-pedidos');
+conferir(compras.dados.some((x) => x.codigo === checkout.dados.codigo && x.pode_reembolsar), 'minhas compras com garantia');
+const liberado = await pedir('GET', '/api/cursos/temakeria-em-casa');
+conferir(liberado.dados.tem_acesso === true, 'compra liberou o curso');
+const quiz = await pedir('GET', `/api/modulos/${curso.dados.modulos[0].id}/quiz`);
+conferir(quiz.status === 200 && quiz.dados.perguntas.length > 0 && !('correta' in quiz.dados.perguntas[0]), 'quiz sem o gabarito');
+const aviso = await fetch(`${BASE}/api/pagamentos/aviso/mercadopago`, {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'payment', data: { id: '1' } }),
+});
+conferir(aviso.status === 404 || aviso.status === 401, 'aviso do Mercado Pago sem assinatura não é aceito');
+const certificado = await pedir('GET', '/api/certificados/AAAA-BBBB-CC');
+conferir(certificado.status === 404, 'certificado inexistente: 404');
+const dados = await pedir('GET', '/api/conta/dados');
+conferir(dados.status === 200 && dados.dados.conta?.email === 'aluna@demo.local', 'LGPD: exportar os meus dados');
+
 const csrf = await fetch(`${BASE}/api/auth/sair`, { method: 'POST', headers: { cookie, origin: 'https://malicioso.com' } });
 conferir(csrf.status === 403, 'pedido de outro site é recusado (CSRF)');
 

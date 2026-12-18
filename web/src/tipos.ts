@@ -15,6 +15,7 @@ export interface Config {
   instagram: string;
   cor_primaria: string;
   cadastro_aberto: boolean;
+  garantia_dias: number;
 }
 
 export interface CursoResumo {
@@ -46,6 +47,11 @@ export interface Modulo {
   id: number;
   titulo: string;
   aulas: AulaItem[];
+  /** Quantas perguntas o quiz do fim do módulo tem (0 = sem quiz). */
+  perguntas: number;
+  quiz_ok: boolean;
+  /** Liberação programada: quando o módulo abre para este aluno (null = já aberto). */
+  libera_em: string | null;
 }
 
 export interface Curso extends Omit<CursoResumo, 'total_aulas' | 'duracao_total' | 'concluidas' | 'continuar_aula_id' | 'nota' | 'avaliacoes'> {
@@ -104,6 +110,7 @@ export interface CursoAdmin {
   capa_url: string | null;
   preco_centavos: number;
   publicado: boolean;
+  acesso_dias: number | null;
   total_modulos?: number;
   total_aulas?: number;
   alunos?: number;
@@ -125,6 +132,8 @@ export interface ModuloAdmin {
   id: number;
   titulo: string;
   ordem: number;
+  liberar_apos_dias: number;
+  perguntas: number;
   aulas: AulaAdmin[];
 }
 
@@ -289,4 +298,159 @@ export interface Denuncia {
   quantas: number;
   oculto: boolean;
   primeira: string;
+}
+
+// ------------------------------------------------------------------ vendas e extras (fase 4)
+export interface PaginaVenda {
+  id: number;
+  slug: string;
+  titulo: string;
+  subtitulo: string;
+  descricao: string;
+  capa_url: string | null;
+  preco_centavos: number;
+  acesso_dias: number | null;
+  modulos: { titulo: string; aulas: { titulo: string; duracao_seg: number; previa: boolean }[] }[];
+  total_aulas: number;
+  duracao_total: number;
+  alunos: number;
+  avaliacoes: { media: number | null; total: number; depoimentos: Depoimento[] };
+  garantia_dias: number;
+  criador: string;
+  instagram: string;
+  nome: string;
+  tem_acesso: boolean;
+  logado: { nome: string; email: string } | null;
+}
+
+export interface Preco {
+  preco: number;
+  desconto: number;
+  total: number;
+  cupom?: string;
+}
+
+export type StatusPedido = 'pendente' | 'aprovado' | 'recusado' | 'cancelado' | 'reembolsado' | 'contestado';
+
+export interface PedidoPublico {
+  status: StatusPedido;
+  conta_nova: boolean;
+  email: string;
+  slug: string;
+  titulo: string;
+  total_centavos: number;
+}
+
+export interface MeuPedido {
+  codigo: string;
+  status: StatusPedido;
+  total_centavos: number;
+  desconto_centavos: number;
+  metodo: string | null;
+  criado_em: string;
+  aprovado_em: string | null;
+  reembolsado_em: string | null;
+  titulo: string;
+  slug: string;
+  garantia_ate: string | null;
+  pode_reembolsar: boolean;
+}
+
+export interface Quiz {
+  modulo: { id: number; titulo: string; curso_slug: string };
+  perguntas: { id: number; enunciado: string; opcoes: string[] }[];
+  melhor: { acertos: number; total: number } | null;
+  minimo: number;
+}
+
+export interface ResultadoQuiz {
+  acertos: number;
+  total: number;
+  aprovado: boolean;
+  pontos: number;
+  correcao: { id: number; correta: number; acertou: boolean; explicacao: string }[];
+}
+
+export interface PerguntaAdmin {
+  id?: number;
+  enunciado: string;
+  opcoes: string[];
+  correta: number;
+  explicacao: string;
+}
+
+export interface CertificadoPublico {
+  codigo: string;
+  nome_aluno: string;
+  curso_titulo: string;
+  carga_horas: number;
+  emitido_em: string;
+  escola: string;
+}
+
+export interface PainelCriador {
+  ativos: number;
+  ativos_7d: number;
+  receita_30d: number;
+  vendas_30d: number;
+  moderacao: number;
+  cursos: { id: number; titulo: string; slug: string }[];
+  curso_id: number | null;
+  retencao: { aula_id: number; titulo: string; modulo: string; concluiram: number; alunos: number }[];
+  duvidas: { id: number; texto: string; criado_em: string; aula_id: number; aula: string; nome: string }[];
+  alertas: { id: number; nome: string; email: string; ips: number; trocas: number }[];
+  contestados: { codigo: string; nome: string; email: string; total_centavos: number; reembolsado_em: string | null }[];
+}
+
+export interface PedidoAdmin {
+  codigo: string;
+  nome: string;
+  email: string;
+  status: StatusPedido;
+  total_centavos: number;
+  desconto_centavos: number;
+  metodo: string | null;
+  provedor: string;
+  criado_em: string;
+  aprovado_em: string | null;
+  reembolsado_em: string | null;
+  motivo_reembolso: string | null;
+  curso: string;
+  cupom: string | null;
+}
+
+export interface RelatorioVendas {
+  dias: number;
+  receita: number;
+  aprovados: number;
+  reembolsados: number;
+  valor_reembolsado: number;
+  pendentes: number;
+  descontos: number;
+  ticket_medio: number;
+  taxa_reembolso: number;
+  por_dia: { dia: string; vendas: number; receita: number }[];
+  por_metodo: { metodo: string; vendas: number }[];
+  pedidos: PedidoAdmin[];
+}
+
+export interface Cupom {
+  id: number;
+  codigo: string;
+  tipo: 'percentual' | 'valor';
+  valor: number;
+  curso_id: number | null;
+  curso: string | null;
+  valido_ate: string | null;
+  max_usos: number | null;
+  usos: number;
+  ativo: boolean;
+}
+
+export interface PagamentoSimulado {
+  codigo: string;
+  titulo: string;
+  total_centavos: number;
+  status: StatusPedido;
+  email: string;
 }
