@@ -94,5 +94,5 @@ export function armazenamentoR2(op: { conta: string; bucket: string; credenciais
   };
 }
 
-/** api/videos (tanto rodando de src/ quanto de dist/). Fica fora do Git. */
+/** api/videos (tanto rodando de src/ quanto de dist/). Só a pasta demo/ vai para o Git. */
 export const pastaVideosPadrao = () => fileURLToPath(new URL('../../videos/', import.meta.url));

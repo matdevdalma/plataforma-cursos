@@ -46,6 +46,23 @@ const semVideo = await pedir('POST', `/api/aulas/${aula.id}/reproducao`);
 conferir(semVideo.status === 404, 'aula sem vídeo não abre o player');
 conferir(typeof marcar.dados.pontos === 'number', 'concluir a aula informa os pontos ganhos');
 
+// Vídeo de demonstração (vem no Git; vitrine sem R2): a 1ª aula toca de ponta a ponta.
+async function texto(caminho) {
+  const r = await fetch(caminho.startsWith('http') ? caminho : BASE + caminho, { headers: { cookie } });
+  return { status: r.status, corpo: await r.text() };
+}
+const primeira = curso.dados.modulos[0].aulas[0];
+const tocar = await pedir('POST', `/api/aulas/${primeira.id}/reproducao`);
+conferir(tocar.status === 201 && typeof tocar.dados.master === 'string', '1ª aula abre o player com o vídeo de demonstração');
+const master = await texto(tocar.dados.master);
+conferir(master.status === 200 && master.corpo.startsWith('#EXTM3U'), 'lista de qualidades do vídeo');
+const qualidade = master.corpo.split('\n').find((l) => l && !l.startsWith('#'));
+const lista = await texto(new URL(qualidade, BASE + tocar.dados.master).href);
+conferir(lista.status === 200 && lista.corpo.includes('#EXT-X-KEY'), 'lista de pedaços com a chave de criptografia');
+const pedaco = lista.corpo.split('\n').find((l) => l && !l.startsWith('#'));
+const seg = await fetch(new URL(pedaco, BASE + tocar.dados.master).href, { headers: { cookie } });
+conferir(seg.status === 200 && (await seg.arrayBuffer()).byteLength > 0, 'primeiro pedaço do vídeo baixa');
+
 // Fase 3 no PostgreSQL de verdade (consultas com janela, agregação e jsonb)
 const comentario = await pedir('POST', `/api/aulas/${aula.id}/comentarios`, { texto: 'Teste de fumaça' });
 conferir(comentario.status === 201, 'comentar numa aula');

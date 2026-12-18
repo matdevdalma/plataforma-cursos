@@ -6,5 +6,7 @@ coverage/
 !.env.example
 *.log
 
-# vídeos gerados (demonstração e testes locais)
-api/videos/
+# vídeos gerados nos testes locais; o de demonstração (60 s, degradê sintético) vai no Git
+# para a vitrine no Render tocar vídeo sem precisar do Cloudflare R2
+api/videos/*
+!api/videos/demo/
