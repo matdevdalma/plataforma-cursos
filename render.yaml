@@ -23,17 +23,13 @@ services:
         value: "1"
       - key: EMAIL_MODO       # troque para brevo e preencha BREVO_CHAVE e EMAIL_REMETENTE
         value: log
-      # Vídeos no Cloudflare R2 (bucket privado). Veja "Vídeos" no README.
+      # Vitrine: vídeos na pasta do próprio servidor (só o de demonstração, que vai no Git).
+      # O disco do plano free é apagado a cada deploy; para um curso real, use o Cloudflare R2:
+      # ARMAZENAMENTO=r2 + R2_CONTA, R2_BUCKET, R2_CHAVE_ID e R2_CHAVE_SEGREDO (veja "Vídeos" no README).
       - key: ARMAZENAMENTO
-        value: r2
-      - key: R2_CONTA
-        sync: false
-      - key: R2_BUCKET
-        sync: false
-      - key: R2_CHAVE_ID
-        sync: false
-      - key: R2_CHAVE_SEGREDO
-        sync: false
+        value: local
+      - key: MIDIA_SEGREDO    # assina os links que expiram; o Render sorteia um valor
+        generateValue: true
       - key: CRIAR_DEMO       # vitrine: recria o curso de demonstração a cada início
         value: "1"
       # Pagamento. Vitrine de demonstração: checkout SIMULADO (ninguém paga nada).

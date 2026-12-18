@@ -245,8 +245,13 @@ Variáveis de ambiente: [api/.env.example](api/.env.example).
 Para ter vídeo nas 3 primeiras aulas da demonstração (precisa do [ffmpeg](https://ffmpeg.org/download.html)):
 
 ```bash
-npm run video:demo -w api     # gera 60 s de demonstração em api/videos/demo (fora do Git)
+npm run video:demo -w api     # gera de novo os 60 s de demonstração em api/videos/demo
 ```
+
+O vídeo de demonstração já vem no Git (é um degradê gerado pelo ffmpeg, 25 MB). Por isso a
+vitrine no Render toca vídeo sem o Cloudflare R2: `ARMAZENAMENTO=local` no `render.yaml`. A chave
+dele fica no `manifesto.json` ao lado, uma exceção que só vale para esse vídeo sintético: os vídeos
+de verdade guardam a chave só no banco e vão para o R2.
 
 **Publicar o vídeo de uma aula.** Roda no seu computador, que tem ffmpeg e CPU para
 converter, apontando para o banco e o R2 de produção no `api/.env`:
