@@ -51,7 +51,15 @@ const entrar = async (p, email, senha) => {
   await p.getByRole('heading', { name: /Olá/ }).waitFor();
 };
 const sair = async (p) => {
+  // "Sair" abre o pop-up de confirmação: Cancelar mantém a pessoa logada...
   await p.getByRole('button', { name: 'Sair', exact: true }).click();
+  const pergunta = p.getByRole('dialog', { name: 'Tem certeza que deseja sair?' });
+  await pergunta.waitFor();
+  await pergunta.getByRole('button', { name: 'Cancelar' }).click();
+  await pergunta.waitFor({ state: 'hidden' });
+  // ...e confirmar sai de verdade.
+  await p.getByRole('button', { name: 'Sair', exact: true }).click();
+  await pergunta.getByRole('button', { name: 'Sair', exact: true }).click();
   await p.getByRole('heading', { name: 'Entrar' }).waitFor();
 };
 
