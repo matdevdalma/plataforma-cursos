@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { primeiroNome } from '../formato';
 import { useSessao } from '../sessao';
+import { Confirmar } from './Confirmar';
 
 export function Marca() {
   const { config } = useSessao();
@@ -16,6 +17,7 @@ export function Topo({ rota }: { rota: string }) {
   const { usuario, sair } = useSessao();
   const [rolou, setRolou] = useState(false);
   const [aberto, setAberto] = useState(false);
+  const [confirmarSaida, setConfirmarSaida] = useState(false);
 
   useEffect(() => {
     const f = () => setRolou(window.scrollY > 12);
@@ -46,10 +48,21 @@ export function Topo({ rota }: { rota: string }) {
         {usuario.papel !== 'aluno' && link('#/moderacao', 'Moderação', rota === 'moderacao')}
         {usuario.papel === 'admin' && link('#/admin', 'Painel do criador', rota === 'admin')}
         {link('#/perfil', primeiroNome(usuario.nome), rota === 'perfil' || rota === 'conta')}
-        <button className="link" onClick={() => void sair()}>
+        <button className="link" onClick={() => setConfirmarSaida(true)}>
           Sair
         </button>
       </nav>
+      <Confirmar
+        aberto={confirmarSaida}
+        titulo="Tem certeza que deseja sair?"
+        texto="Você vai precisar entrar de novo com e-mail e senha."
+        confirmar="Sair"
+        aoConfirmar={() => {
+          setConfirmarSaida(false);
+          void sair();
+        }}
+        aoFechar={() => setConfirmarSaida(false)}
+      />
     </header>
   );
 }

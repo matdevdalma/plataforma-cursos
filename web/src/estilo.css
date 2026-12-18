@@ -4154,3 +4154,37 @@ button.tempo:hover {
     transform: none;
   }
 }
+
+/* ---------- Pop-up de confirmação (componentes/Confirmar.tsx) ---------- */
+
+.confirmar {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--papel);
+  max-width: min(420px, calc(100vw - 2rem));
+  width: 100%;
+}
+.confirmar::backdrop {
+  background: rgba(8, 6, 5, 0.6);
+  backdrop-filter: blur(4px);
+}
+.confirmar-caixa {
+  padding: 1.6rem 1.6rem 1.4rem;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha-forte);
+  background:
+    radial-gradient(320px circle at 85% 0%, var(--destaque-suave), transparent 70%),
+    rgba(26, 20, 17, 0.96);
+  box-shadow: var(--sombra);
+}
+.confirmar h2 { margin: 0; font-family: var(--f-titulo); font-size: 1.5rem; font-weight: 600; }
+.confirmar p { margin: 0.6rem 0 0; color: rgba(243, 236, 226, 0.7); }
+.confirmar-botoes { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.4rem; }
+.confirmar[open] .confirmar-caixa { animation: confirmar-entra 0.22s ease-out; }
+@keyframes confirmar-entra {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confirmar[open] .confirmar-caixa { animation: none; }
+}
